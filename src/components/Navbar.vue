@@ -194,7 +194,7 @@ const checkout = () => {
               <i class="pi pi-shopping-cart text-sm" aria-hidden="true"></i>
               <span
                 v-if="cart.count"
-                class="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-bold text-white"
+                class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-600 px-1 text-[11px] font-bold text-white"
               >
                 {{ cart.count }}
               </span>
@@ -213,15 +213,16 @@ const checkout = () => {
             <!-- ======= CART SHEET / DROPDOWN =======
                  Small screens (< md): full-width + full-height sheet that slides
                  from under the navbar (fixed inset-x-0 top-16 bottom-0).
-                 md and up: compact dropdown anchored to the cart button.
+                 md and up: dropdown anchored to the cart button (w-96 keeps the
+                 larger cart typography readable).
                  Uses a Vue transition (re-keyed block — never data-aos here). -->
             <transition name="cart-panel">
               <div
                 v-if="isCartOpen"
-                class="fixed inset-x-0 bottom-0 top-16 z-50 flex flex-col overflow-hidden bg-white shadow-xl md:absolute md:inset-auto md:right-0 md:top-[4.2rem] md:z-50 md:w-80 md:max-w-[calc(100vw-2rem)] md:rounded-2xl md:border md:border-ink-100"
+                class="fixed inset-x-0 bottom-0 top-16 z-50 flex flex-col overflow-hidden bg-white shadow-xl md:absolute md:inset-auto md:right-0 md:top-[4.2rem] md:z-50 md:w-96 md:max-w-[calc(100vw-2rem)] md:rounded-2xl md:border md:border-ink-100"
               >
-                <div class="flex items-center justify-between border-b border-ink-100 px-4 py-3">
-                  <p class="text-sm font-semibold text-ink-900">
+                <div class="flex items-center justify-between border-b border-ink-100 px-4 py-3.5">
+                  <p class="text-lg font-bold text-ink-900">
                     {{ t('nav.yourCart') }}
                     <span v-if="cart.count" class="ml-1 text-ink-400">({{ cart.count }})</span>
                   </p>
@@ -231,73 +232,69 @@ const checkout = () => {
                     class="rounded-md p-1 text-ink-400 transition duration-200 hover:text-ink-700 active:scale-90"
                     @click="isCartOpen = false"
                   >
-                    <i class="pi pi-times text-sm" aria-hidden="true"></i>
+                    <i class="pi pi-times text-base" aria-hidden="true"></i>
                   </button>
                 </div>
 
                 <ul
                   v-if="cart.items.length"
-                  class="flex-1 min-h-0 overflow-y-auto divide-y divide-ink-100 md:max-h-72"
+                  class="flex-1 min-h-0 overflow-y-auto divide-y divide-ink-100 md:max-h-80"
                 >
                   <!-- ======= CART LINE =======
                        Cart lines are keyed by id+size (see src/stores/cart.js).
                        Add the chosen size badge to the line so size isn't lost. -->
-                  <li v-for="item in cart.items" :key="item.variantId" class="flex gap-3 p-3">
-                    <img :src="item.image" :alt="item.name" class="h-16 w-12 shrink-0 rounded-lg object-cover" />
+                  <li v-for="item in cart.items" :key="item.variantId" class="flex gap-3.5 p-4">
+                    <img :src="item.image" :alt="item.name" class="h-20 w-16 shrink-0 rounded-lg object-cover" />
                     <div class="flex-1 min-w-0">
                       <div class="flex items-start justify-between gap-2">
-                        <p class="truncate text-sm font-medium text-ink-900">{{ item.name }}</p>
+                        <p class="truncate text-base font-semibold text-ink-900">{{ item.name }}</p>
                         <button
                           type="button"
                           :aria-label="t('nav.removeItem')"
                           class="rounded-md p-0.5 text-ink-400 transition duration-200 hover:text-rose-500 active:scale-90"
                           @click="cart.remove(item)"
                         >
-                          <i class="pi pi-times text-xs" aria-hidden="true"></i>
+                          <i class="pi pi-times text-sm" aria-hidden="true"></i>
                         </button>
                       </div>
-                      <p
-                        v-if="item.size"
-                        class="mt-1 flex items-center gap-1.5 text-[11px] font-medium text-ink-500"
-                      >
+                      <p v-if="item.size" class="mt-1 flex items-center gap-1.5 text-sm font-medium text-ink-500">
                         <span>{{ t('nav.size') }}:</span>
                         <span class="font-semibold text-primary-600">{{ item.size }}</span>
                         <template v-if="item.color">
                           <span class="text-ink-300">·</span>
                           <span
                             v-if="item.colorHex"
-                            class="h-2.5 w-2.5 rounded-full ring-1 ring-ink-200"
+                            class="h-3 w-3 rounded-full ring-1 ring-ink-200"
                             :style="{ backgroundColor: item.colorHex }"
                             aria-hidden="true"
                           ></span>
                           <span>{{ item.color }}</span>
                         </template>
                       </p>
-                      <p class="mt-0.5 text-xs font-semibold text-primary-600">
+                      <p class="mt-1 text-base font-semibold text-primary-600">
                         ${{ (item.price * item.qty).toFixed(2) }}
                       </p>
                       <!-- A persisted line can go stale: stock changed or the
                            variant was deactivated after it was added. -->
                       <p
                         v-if="item.available === false"
-                        class="mt-1 flex items-center gap-1 text-[11px] font-medium text-rose-500"
+                        class="mt-1 flex items-center gap-1 text-sm font-medium text-rose-500"
                       >
                         <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
                         {{ t('nav.unavailableLine') }}
                       </p>
-                      <div class="mt-1.5 flex items-center gap-2">
+                      <div class="mt-2 flex items-center gap-2">
                         <button
                           type="button"
                           :aria-label="t('nav.decreaseQty')"
                           class="rounded-md bg-ink-100 p-1.5 text-ink-600 transition duration-200 hover:bg-ink-200 active:scale-90 md:p-2.5"
                           @click="setQty(item, -1)"
                         >
-                          <i class="pi pi-minus text-xs md:text-base" aria-hidden="true"></i>
+                          <i class="pi pi-minus text-sm md:text-lg" aria-hidden="true"></i>
                         </button>
-                        <span
-                          class="w-6 text-center text-sm font-medium text-ink-900 md:w-8 md:text-base md:font-semibold"
-                          >{{ item.qty }}</span
-                        >
+                        <span class="w-8 text-center text-base font-semibold text-ink-900 md:w-9 md:text-lg">{{
+                          item.qty
+                        }}</span>
                         <button
                           type="button"
                           :aria-label="t('nav.increaseQty')"
@@ -305,7 +302,7 @@ const checkout = () => {
                           class="rounded-md bg-ink-100 p-1.5 text-ink-600 transition duration-200 hover:bg-ink-200 active:scale-90 disabled:cursor-not-allowed disabled:opacity-40 md:p-2.5"
                           @click="setQty(item, 1)"
                         >
-                          <i class="pi pi-plus text-xs md:text-base" aria-hidden="true"></i>
+                          <i class="pi pi-plus text-sm md:text-lg" aria-hidden="true"></i>
                         </button>
                       </div>
                     </div>
@@ -313,25 +310,25 @@ const checkout = () => {
                 </ul>
 
                 <div v-else class="px-4 py-10 text-center">
-                  <i class="pi pi-shopping-cart text-3xl text-ink-300" aria-hidden="true"></i>
-                  <p class="mt-3 text-sm text-ink-500">{{ t('nav.emptyCart') }}</p>
+                  <i class="pi pi-shopping-cart text-4xl text-ink-300" aria-hidden="true"></i>
+                  <p class="mt-3 text-base text-ink-500">{{ t('nav.emptyCart') }}</p>
                   <RouterLink
                     to="/shop"
-                    class="mt-3 inline-block text-sm font-semibold text-primary-600 hover:text-primary-700"
+                    class="mt-3 inline-block text-base font-semibold text-primary-600 hover:text-primary-700"
                     @click="isCartOpen = false"
                   >
                     {{ t('nav.startShopping') }}
                   </RouterLink>
                 </div>
 
-                <div v-if="cart.items.length" class="border-t border-ink-100 px-4 py-3">
-                  <div class="flex items-center justify-between text-sm">
+                <div v-if="cart.items.length" class="border-t border-ink-100 px-4 py-4">
+                  <div class="flex items-center justify-between text-base">
                     <span class="text-ink-500">{{ t('nav.total') }}</span>
-                    <span class="text-base font-bold text-ink-900">${{ cart.total.toFixed(2) }}</span>
+                    <span class="text-xl font-bold text-ink-900">${{ cart.total.toFixed(2) }}</span>
                   </div>
                   <button
                     type="button"
-                    class="mt-2.5 flex w-full items-center justify-center gap-2 rounded-lg bg-primary-600 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-primary-700 active:scale-90"
+                    class="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-primary-600 py-3 text-base font-semibold text-white shadow-sm transition duration-200 hover:bg-primary-700 active:scale-90"
                     @click="checkout"
                   >
                     <i class="pi pi-check" aria-hidden="true"></i>
@@ -344,7 +341,7 @@ const checkout = () => {
                        state resets when the drawer closes. -->
                   <button
                     type="button"
-                    class="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition duration-200 active:scale-90"
+                    class="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-semibold transition duration-200 active:scale-90"
                     :class="
                       confirmClear
                         ? 'border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100'
