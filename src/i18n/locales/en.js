@@ -127,6 +127,11 @@ export default {
     home: 'Home',
     noDescription: 'No description available for this product yet.',
     viewImage: 'View image {n}',
+    // ======= GALLERY (photos grouped per color) =======
+    galleryFilter: 'Filter product photos',
+    thisColor: 'This color',
+    allImages: 'All images',
+    noColorImages: 'No photos for {color} yet — showing all images.',
     viewAll: 'View all',
     related: 'You might also like',
     // ======= OPTIONS (size × color from product.variants) =======

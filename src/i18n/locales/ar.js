@@ -127,6 +127,11 @@ export default {
     home: 'الرئيسية',
     noDescription: 'لا يوجد وصف لهذا المنتج بعد.',
     viewImage: 'عرض الصورة {n}',
+    // ======= GALLERY (photos grouped per color) =======
+    galleryFilter: 'تصفية صور المنتج',
+    thisColor: 'هذا اللون',
+    allImages: 'كل الصور',
+    noColorImages: 'لا توجد صور للون {color} بعد — يتم عرض كل الصور.',
     viewAll: 'عرض الكل',
     related: 'قد يعجبك أيضًا',
     // ======= OPTIONS (size × color from product.variants) =======

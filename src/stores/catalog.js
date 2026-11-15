@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { getCategories, getProduct, getProducts } from '../api/catalog';
+import { getCategories, getProduct, getProductColors, getProducts } from '../api/catalog';
 import { i18n } from '../i18n';
 import { useLocaleStore } from './locale';
 
@@ -10,8 +10,14 @@ import { useLocaleStore } from './locale';
 //
 // Normalized product:
 //   { id, slug, name (localized), baseName (EN), description, price,
-//     isFeatured, category (slug), categoryName (EN), images[], image,
-//     variants: [{ id, size, color, colorHex, sku, price, quantity, active, available }] }
+//     isFeatured, category (slug), categoryName (EN), images[], allImages,
+//     image, colorGroups[], variants: [{ id, size, color, colorHex, colorKey,
+//     sku, price, quantity, active, available }] }
+//
+// `colorGroups` comes from GET /products/{slug}/colors (detail page only) and
+// carries one photo gallery per color; `variant.colorKey` links a size×color row
+// to its gallery. `images` stays the product-level gallery while `allImages` is
+// the de-duplicated union used by the "All images" view.
 //
 // API gaps handled client-side (documented, not removed):
 //   - shop filters / sort / search / pagination (no query support server-side)
@@ -60,11 +66,14 @@ export const variantSummary = (product) => {
   };
 };
 
-const mapVariant = (variant, productPrice) => ({
+const mapVariant = (variant, productPrice, colorKey = '') => ({
   id: variant.id,
   size: variant.size,
   color: variant.color,
   colorHex: variant.colorHex,
+  // Links this size×color row to its gallery in `colorGroups` ('' when the
+  // /colors endpoint did not answer — the gallery then falls back to all images).
+  colorKey,
   sku: variant.sku,
   // Variant price is an override; null means "use the product price".
   price: variant.price == null ? productPrice : toNumber(variant.price, productPrice),
@@ -75,9 +84,37 @@ const mapVariant = (variant, productPrice) => ({
   available: variant.isActive !== false && toNumber(variant.quantity) > 0,
 });
 
-const mapProduct = (product, categorySlugByName) => {
+// ======= PER-COLOR GALLERY GROUP =======
+// Shape from GET /products/{slug}/colors. `images` are already de-duplicated by
+// the backend (photos live on the variant rows), so we only drop empty URLs.
+const mapColorGroup = (group) => ({
+  key: group.key || String(group.name ?? '').toLowerCase(),
+  name: group.name || '',
+  colorHex: group.colorHex || '',
+  inStock: Boolean(group.inStock),
+  images: (group.images ?? []).map((image) => image.url).filter(Boolean),
+  // Variant ids let us link every size×color row to this color without relying
+  // on the localized color name matching exactly.
+  variantIds: (group.sizes ?? []).map((size) => size.variantId).filter((id) => id != null),
+});
+
+const mapProduct = (product, categorySlugByName, colors = []) => {
   const price = toNumber(product.price);
   const images = (product.images ?? []).map((image) => image.url).filter(Boolean);
+  const colorGroups = (colors ?? []).map(mapColorGroup);
+
+  // variantId -> color key (authoritative link), plus a localized-name fallback
+  // for any variant the colors payload does not list.
+  const colorKeyById = new Map();
+  const colorKeyByName = new Map();
+  colorGroups.forEach((group) => {
+    group.variantIds.forEach((id) => colorKeyById.set(id, group.key));
+    if (group.name) colorKeyByName.set(group.name.trim().toLowerCase(), group.key);
+  });
+
+  // Union used by the "All images" toggle: product gallery first, then every
+  // color photo (a color photo may not be in the product-level gallery).
+  const allImages = [...new Set([...images, ...colorGroups.flatMap((group) => group.images)])];
 
   return {
     id: product.id,
@@ -91,10 +128,24 @@ const mapProduct = (product, categorySlugByName) => {
     categoryName: product.categoryName || '',
     category: categorySlugByName[product.categoryName] || '',
     images,
-    image: images[0] || FALLBACK_IMAGE,
+    allImages,
+    image: images[0] || allImages[0] || FALLBACK_IMAGE,
+    colorGroups,
     // Sorted by the canonical size scale (XS → XXL); colors keep the API order.
     variants: (product.variants ?? [])
-      .map((variant) => mapVariant(variant, price))
+      .map((variant) =>
+        mapVariant(
+          variant,
+          price,
+          colorKeyById.get(variant.id) ||
+            colorKeyByName.get(
+              String(variant.color ?? '')
+                .trim()
+                .toLowerCase(),
+            ) ||
+            '',
+        ),
+      )
       .sort((a, b) => sizeRank(a.size) - sizeRank(b.size)),
   };
 };
@@ -260,19 +311,24 @@ export const useCatalogStore = defineStore('catalog', {
 
     // Product detail always comes from GET /products/{slug} so variants/stock
     // and images are fresh. The list is loaded first for category + related.
+    // The per-color galleries (GET /products/{slug}/colors) are requested in
+    // parallel: they are a nice-to-have, so a failure there must NEVER break the
+    // page — the product-level gallery still works and `colorGroups` stays [].
     async fetchProduct(slug) {
       const { locale } = useLocaleStore();
       await this.load();
 
+      const colorsRequest = getProductColors(slug, locale).catch(() => null);
+
       try {
-        const response = await getProduct(slug, locale);
+        const [response, colorsResponse] = await Promise.all([getProduct(slug, locale), colorsRequest]);
         if (!response?.data) {
           const missing = new Error(i18n.global.t('errors.notFound'));
           missing.code = 'NOT_FOUND';
           throw missing;
         }
 
-        return mapProduct(response.data, this.categorySlugByName);
+        return mapProduct(response.data, this.categorySlugByName, colorsResponse?.data ?? []);
       } catch (error) {
         // Degraded mode: an outage must not hide a product we already have in
         // the last-good catalog — show it and let ConnectivityBanner explain.

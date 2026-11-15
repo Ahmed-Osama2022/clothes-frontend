@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { sortSizes, useCatalogStore, variantSummary } from '../stores/catalog';
 import { useMoney } from '../utils/money';
+import { useColorGallery } from '../composables/useColorGallery';
 import { useLocaleStore } from '../stores/locale';
 import { useCartStore } from '../stores/cart';
 import { useToastStore } from '../stores/toast';
@@ -61,11 +62,9 @@ const unavailable = computed(() => ['OFFLINE', 'SERVER'].includes(error.value?.c
 watch(() => route.params.slug, load, { immediate: true });
 watch(() => localeStore.locale, load);
 
-// ======= IMAGE GALLERY =======
-// The API sends images[] (3 per product). First image is the card thumbnail.
-const activeImage = ref(0);
-const gallery = computed(() => product.value?.images ?? []);
-
+// ======= IMAGE GALLERY (per color + all) =======
+// Selection rules live in src/composables/useColorGallery.js — it is instantiated
+// further down, once `variants` and `selectedColor` exist.
 // ======= SIZE × COLOR VARIANTS =======
 // Variants arrive as one row per size+color (XS..XL × White/Black/Beige/Navy).
 // `available` is computed in the store from `isActive` + `quantity > 0`.
@@ -164,6 +163,23 @@ const resetSelection = () => {
   qty.value = 1;
 };
 
+// ======= GALLERY STATE (per color ⇄ all images) =======
+// Reads `product.colorGroups` + `variant.colorKey`; see the composable for the
+// fallback rules (missing colors endpoint / color without photos → all images).
+const {
+  activeImage,
+  allImages,
+  selectedColorGroup,
+  hasColorImages,
+  showingAll,
+  gallery,
+  canToggleGallery,
+  selectedColorHex,
+  mainImageAlt,
+  setGalleryMode,
+  resetGallery,
+} = useColorGallery(product, variants, selectedColor);
+
 // ======= STOCK LABEL =======
 // The badge under the price is the single source of truth for the chosen pair.
 const LOW_STOCK_THRESHOLD = 5;
@@ -204,10 +220,11 @@ const changeQty = (delta) => {
 // Reset when the product (or locale) swaps, and re-validate the persisted cart
 // lines for this product against the fresh stock/price we just fetched.
 watch(product, (value) => {
-  activeImage.value = 0;
+  resetGallery();
   resetSelection();
   cart.syncProduct(value);
 });
+
 // Keep the picker inside the units still allowed (cart + stock), both when the
 // variant changes and when the cart itself grows.
 watch([selectedVariant, remaining], () => {
@@ -333,17 +350,73 @@ const features = [
         </nav>
 
         <div class="grid grid-cols-1 gap-10 lg:grid-cols-2">
-          <!-- ======= IMAGE GALLERY =======
-               Images: product.images[] from GET /products/{slug}.
-               Click a thumbnail to swap the main image. -->
+          <!-- ======= IMAGE GALLERY (per color + all) =======
+               Photos come from GET /products/{slug} (product gallery) and from
+               GET /products/{slug}/colors (one gallery per color). The frame
+               shows the photos of the color picked below; the pills switch to
+               every photo of the product. Click a thumbnail to swap the image. -->
           <div class="space-y-3" data-aos="fade-up">
             <div class="overflow-hidden rounded-3xl bg-white shadow-sm">
               <img
                 :src="gallery[activeImage] || product.image"
-                :alt="product.name"
+                :alt="mainImageAlt"
                 class="aspect-[4/5] w-full object-cover"
               />
             </div>
+
+            <!-- ======= GALLERY FILTER (this color ⇄ all images) =======
+                 Only rendered when the color's gallery is a real subset. No
+                 data-aos here: the pills re-render on color change. -->
+            <div
+              v-if="canToggleGallery"
+              role="group"
+              :aria-label="$t('product.galleryFilter')"
+              class="flex flex-wrap items-center gap-2"
+            >
+              <button
+                type="button"
+                :aria-pressed="!showingAll"
+                class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition duration-200 active:scale-90"
+                :class="
+                  !showingAll
+                    ? 'border-primary-600 bg-primary-600 text-white shadow-sm'
+                    : 'border-ink-200 bg-white text-ink-600 hover:border-primary-400 hover:text-primary-600'
+                "
+                @click="setGalleryMode('color')"
+              >
+                <span
+                  class="h-2 w-2 rounded-full ring-1 ring-ink-900/20"
+                  :style="{ backgroundColor: selectedColorHex }"
+                  aria-hidden="true"
+                ></span>
+                {{ selectedColor || $t('product.thisColor') }}
+              </button>
+              <button
+                type="button"
+                :aria-pressed="showingAll"
+                class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition duration-200 active:scale-90"
+                :class="
+                  showingAll
+                    ? 'border-primary-600 bg-primary-600 text-white shadow-sm'
+                    : 'border-ink-200 bg-white text-ink-600 hover:border-primary-400 hover:text-primary-600'
+                "
+                @click="setGalleryMode('all')"
+              >
+                <i class="pi pi-images" aria-hidden="true"></i>
+                {{ $t('product.allImages') }} ({{ allImages.length }})
+              </button>
+            </div>
+
+            <!-- Honest fallback: the API knows this color but has no photos for
+                 it yet, so the frame above is showing the full gallery. -->
+            <p
+              v-if="selectedColorGroup && !hasColorImages"
+              class="flex items-center gap-1.5 text-xs font-medium text-ink-500"
+            >
+              <i class="pi pi-info-circle" aria-hidden="true"></i>
+              {{ $t('product.noColorImages', { color: selectedColor }) }}
+            </p>
+
             <div v-if="gallery.length > 1" class="flex flex-wrap gap-3">
               <button
                 v-for="(image, index) in gallery"
@@ -355,7 +428,7 @@ const features = [
                 :aria-pressed="index === activeImage"
                 @click="activeImage = index"
               >
-                <img :src="image" :alt="`${product.name} ${index + 1}`" class="h-20 w-20 object-cover" />
+                <img :src="image" :alt="`${mainImageAlt} ${index + 1}`" class="h-20 w-20 object-cover" />
               </button>
             </div>
           </div>
