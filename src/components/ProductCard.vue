@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router';
 import { variantSummary } from '../stores/catalog';
 import { useCartStore } from '../stores/cart';
 import { useToastStore } from '../stores/toast';
+import { useMoney } from '../utils/money';
 
 // ======= REUSABLE PRODUCT CARD =======
 // Used by: Home (Best Sellers), Shop, Category, Product related grid.
@@ -22,6 +23,8 @@ const props = defineProps({
 const router = useRouter();
 const cart = useCartStore();
 const toast = useToastStore();
+// Currency label comes from the locale files (`currency.amount`).
+const { money } = useMoney();
 
 // Sold out = the product exists but no variant can be bought.
 const stock = computed(() => variantSummary(props.product));
@@ -96,7 +99,7 @@ const addToCart = () => {
     </div>
     <div class="flex flex-1 flex-col p-4">
       <h3 class="font-semibold text-ink-900">{{ product.name }}</h3>
-      <p class="mt-auto pt-1 text-sm font-bold text-primary-600">${{ product.price.toFixed(2) }}</p>
+      <p class="mt-auto pt-1 text-sm font-bold text-primary-600">{{ money(product.price) }}</p>
     </div>
   </article>
 </template>

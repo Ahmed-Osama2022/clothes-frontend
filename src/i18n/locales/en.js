@@ -5,6 +5,10 @@
 export default {
   brand: 'Clothes Shop',
   lang: { en: 'English', ar: 'العربية' },
+  // ======= CURRENCY (single source for every price label) =======
+  // Used through `useMoney()` (src/utils/money.js). `{amount}` is a 2-decimal
+  // number; change the symbol here once and every price follows.
+  currency: { amount: '{amount} L.E' },
   toast: { dismiss: 'Dismiss notification' },
   loading: { placeholder: 'Loading content…' },
   // ======= SHARED STATES (errors, retry, empty filters) =======
@@ -55,7 +59,7 @@ export default {
     clearCartConfirm: 'Click again to empty',
   },
   announcement: {
-    freeShipping: 'Free shipping on orders over $50',
+    freeShipping: 'Free shipping on orders over 50 L.E',
     shopNow: 'Shop now',
   },
   hero: {
@@ -112,7 +116,7 @@ export default {
   },
   category: {
     products: '{count} products',
-    freeShipping: 'Free shipping over $50',
+    freeShipping: 'Free shipping over 50 L.E',
     notFound: 'Category not found',
     backToHome: 'Back to Home',
   },
@@ -121,7 +125,6 @@ export default {
     notFoundHint: 'It may have sold out or the link is broken.',
     browseShop: 'Browse the shop',
     home: 'Home',
-    price: '${price}',
     noDescription: 'No description available for this product yet.',
     viewImage: 'View image {n}',
     viewAll: 'View all',
@@ -148,7 +151,7 @@ export default {
     decreaseQty: 'Decrease quantity',
     increaseQty: 'Increase quantity',
     // ======= TRUST BADGES =======
-    featureShipping: 'Free shipping on orders over $50',
+    featureShipping: 'Free shipping on orders over 50 L.E',
     featureSecure: 'Secure checkout & easy returns',
     featureSustainable: 'Sustainably sourced fabric',
   },

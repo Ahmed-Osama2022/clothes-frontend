@@ -7,6 +7,7 @@ import { useToastStore } from '../stores/toast';
 import { useLocaleStore } from '../stores/locale';
 import { useCatalogStore } from '../stores/catalog';
 import { categoryEyebrow } from '../data/site';
+import { useMoney } from '../utils/money';
 import LocaleSwitcher from './LocaleSwitcher.vue';
 import SkeletonBlock from './skeletons/SkeletonBlock.vue';
 
@@ -18,6 +19,8 @@ const cart = useCartStore();
 const toast = useToastStore();
 const localeStore = useLocaleStore();
 const catalog = useCatalogStore();
+// Currency label comes from the locale files (`currency.amount`).
+const { money } = useMoney();
 
 // ======= MOBILE MENU LINKS =======
 // Static links for the hamburger menu on small screens. Category links are NOT
@@ -272,7 +275,7 @@ const checkout = () => {
                         </template>
                       </p>
                       <p class="mt-1 text-base font-semibold text-primary-600">
-                        ${{ (item.price * item.qty).toFixed(2) }}
+                        {{ money(item.price * item.qty) }}
                       </p>
                       <!-- A persisted line can go stale: stock changed or the
                            variant was deactivated after it was added. -->
@@ -324,7 +327,7 @@ const checkout = () => {
                 <div v-if="cart.items.length" class="border-t border-ink-100 px-4 py-4">
                   <div class="flex items-center justify-between text-base">
                     <span class="text-ink-500">{{ t('nav.total') }}</span>
-                    <span class="text-xl font-bold text-ink-900">${{ cart.total.toFixed(2) }}</span>
+                    <span class="text-xl font-bold text-ink-900">{{ money(cart.total) }}</span>
                   </div>
                   <button
                     type="button"

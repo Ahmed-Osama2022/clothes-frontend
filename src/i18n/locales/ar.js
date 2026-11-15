@@ -5,6 +5,10 @@
 export default {
   brand: 'محل ملابس',
   lang: { en: 'English', ar: 'العربية' },
+  // ======= CURRENCY (single source for every price label) =======
+  // Currency = Egyptian pound, shown as L.E in both locales so prices never mix
+  // symbols. Swap this string to 'ج.م' if the Arabic label should be localised.
+  currency: { amount: '{amount} L.E' },
   toast: { dismiss: 'إغلاق الإشعار' },
   loading: { placeholder: 'جارٍ تحميل المحتوى…' },
   // ======= SHARED STATES (errors, retry, empty filters) =======
@@ -55,7 +59,7 @@ export default {
     clearCartConfirm: 'اضغط مرة أخرى للإفراغ',
   },
   announcement: {
-    freeShipping: 'شحن مجاني للطلبات فوق $50',
+    freeShipping: 'شحن مجاني للطلبات فوق 50 L.E',
     shopNow: 'تسوق الآن',
   },
   hero: {
@@ -112,7 +116,7 @@ export default {
   },
   category: {
     products: '{count} منتجات',
-    freeShipping: 'شحن مجاني للطلبات فوق $50',
+    freeShipping: 'شحن مجاني للطلبات فوق 50 L.E',
     notFound: 'التصنيف غير موجود',
     backToHome: 'العودة للرئيسية',
   },
@@ -121,7 +125,6 @@ export default {
     notFoundHint: 'ربما نفد من المخزون أو أن الرابط غير صحيح.',
     browseShop: 'تصفح المتجر',
     home: 'الرئيسية',
-    price: '${price}',
     noDescription: 'لا يوجد وصف لهذا المنتج بعد.',
     viewImage: 'عرض الصورة {n}',
     viewAll: 'عرض الكل',
@@ -148,7 +151,7 @@ export default {
     decreaseQty: 'إنقاص الكمية',
     increaseQty: 'زيادة الكمية',
     // ======= TRUST BADGES =======
-    featureShipping: 'شحن مجاني للطلبات فوق $50',
+    featureShipping: 'شحن مجاني للطلبات فوق 50 L.E',
     featureSecure: 'دفع آمن وإرجاع سهل',
     featureSustainable: 'أقمشة من مصادر مستدامة',
   },

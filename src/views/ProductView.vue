@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { sortSizes, useCatalogStore, variantSummary } from '../stores/catalog';
+import { useMoney } from '../utils/money';
 import { useLocaleStore } from '../stores/locale';
 import { useCartStore } from '../stores/cart';
 import { useToastStore } from '../stores/toast';
@@ -18,6 +19,8 @@ import ErrorState from '../components/ErrorState.vue';
 // Stock lives in product.variants[] (size + color), so the customer picks a
 // size AND a color, and the quantity is capped by that variant's `quantity`.
 const { t } = useI18n();
+// Locale-aware price label (`currency.amount`, e.g. "24.99 L.E").
+const { money } = useMoney();
 const route = useRoute();
 const catalog = useCatalogStore();
 const localeStore = useLocaleStore();
@@ -368,7 +371,7 @@ const features = [
             <h1 class="mt-2 text-3xl font-bold text-ink-900 sm:text-4xl">{{ product.name }}</h1>
 
             <p class="mt-5 text-3xl font-bold text-primary-600">
-              {{ $t('product.price', { price: Number(price).toFixed(2) }) }}
+              {{ money(price) }}
             </p>
 
             <!-- ======= STOCK LABEL (single source of truth for size + color) =======
