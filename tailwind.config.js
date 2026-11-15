@@ -16,18 +16,24 @@ export default {
           800: '#6b21a8',
           900: '#581c87',
         },
+        // ======= INK (type + surfaces) =======
+        // Refined graphite instead of flat grey: every step carries a very light
+        // violet-blue undertone (hue ~245) so it harmonises with the purple
+        // `primary` scale instead of looking muddy next to it.
+        // Contrast (on white): 900 = 17.5:1, 700 = 12:1, 500 = 6.6:1, 400 = 4.7:1
+        // (AA for text). 50–300 are tints/borders/disabled only.
         ink: {
-          50: '#f6f6f7',
-          100: '#e3e4e5',
-          200: '#c7c9cb',
-          300: '#a4a7aa',
-          400: '#818589',
-          500: '#676b70',
-          600: '#52565b',
-          700: '#44474c',
-          800: '#2b2d31',
-          900: '#1c1d20',
-          950: '#121214',
+          50: '#f7f7f9',
+          100: '#ececf0',
+          200: '#d6d6dd',
+          300: '#aaaab5',
+          400: '#73737e',
+          500: '#5c5c67',
+          600: '#47474f',
+          700: '#36363d',
+          800: '#25252b',
+          900: '#191920',
+          950: '#101014',
         },
         snow: {
           50: '#ffffff',
