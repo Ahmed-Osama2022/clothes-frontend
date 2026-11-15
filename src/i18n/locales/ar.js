@@ -51,6 +51,8 @@ export default {
     checkoutUnavailable: 'إتمام الشراء غير متاح أثناء انقطاع المتجر.',
     unavailableLine: 'لم يعد متاحًا',
     resolveUnavailable: 'أزل المنتج غير المتاح قبل إتمام الشراء',
+    clearCart: 'إفراغ السلة',
+    clearCartConfirm: 'اضغط مرة أخرى للإفراغ',
   },
   announcement: {
     freeShipping: 'شحن مجاني للطلبات فوق $50',

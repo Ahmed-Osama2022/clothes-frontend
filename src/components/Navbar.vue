@@ -53,13 +53,29 @@ watch(
   },
 );
 
+// ======= EMPTY CART (two-step, no dialog component) =======
+// First click asks for confirmation in place, the second one clears everything.
+// The pending state resets when the drawer closes or a route changes.
+const confirmClear = ref(false);
+
 // Lock background scroll while the full-screen mobile cart is open (< md).
 watch(isCartOpen, (open) => {
   document.body.style.overflow = open && window.innerWidth < 768 ? 'hidden' : '';
+  // Leaving the drawer cancels a pending "empty cart" confirmation.
+  if (!open) confirmClear.value = false;
 });
 
 const setQty = (item, delta) => {
   cart.setQty(item, item.qty + delta);
+};
+
+const emptyCart = () => {
+  if (!confirmClear.value) {
+    confirmClear.value = true;
+    return;
+  }
+  cart.clear();
+  confirmClear.value = false;
 };
 
 // The plus button is disabled at the stock cap, so it can't silently no-op.
@@ -320,6 +336,24 @@ const checkout = () => {
                   >
                     <i class="pi pi-check" aria-hidden="true"></i>
                     {{ t('nav.checkout') }}
+                  </button>
+
+                  <!-- ======= EMPTY CART =======
+                       Two-step in-place confirm (no dialog component): the first
+                       click asks, the second clears `cart.clear()`. The pending
+                       state resets when the drawer closes. -->
+                  <button
+                    type="button"
+                    class="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition duration-200 active:scale-90"
+                    :class="
+                      confirmClear
+                        ? 'border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100'
+                        : 'border-ink-200 bg-white text-ink-500 hover:border-rose-200 hover:text-rose-600'
+                    "
+                    @click="emptyCart"
+                  >
+                    <i class="pi pi-trash" aria-hidden="true"></i>
+                    {{ confirmClear ? t('nav.clearCartConfirm') : t('nav.clearCart') }}
                   </button>
                 </div>
               </div>

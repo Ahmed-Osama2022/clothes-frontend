@@ -51,6 +51,8 @@ export default {
     checkoutUnavailable: 'Checkout is unavailable while the shop is offline.',
     unavailableLine: 'No longer available',
     resolveUnavailable: 'Remove the unavailable item before checking out',
+    clearCart: 'Empty cart',
+    clearCartConfirm: 'Click again to empty',
   },
   announcement: {
     freeShipping: 'Free shipping on orders over $50',
