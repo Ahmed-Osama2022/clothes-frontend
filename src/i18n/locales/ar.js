@@ -6,9 +6,9 @@ export default {
   brand: 'محل ملابس',
   lang: { en: 'English', ar: 'العربية' },
   // ======= CURRENCY (single source for every price label) =======
-  // Currency = Egyptian pound, shown as L.E in both locales so prices never mix
-  // symbols. Swap this string to 'ج.م' if the Arabic label should be localised.
-  currency: { amount: '{amount} L.E' },
+  // Currency = Egyptian pound. English shows "L.E", Arabic shows the local name
+  // "جنيه مصري"; prices are never mixed across locales.
+  currency: { amount: '{amount} جنيه مصري' },
   toast: { dismiss: 'إغلاق الإشعار' },
   loading: { placeholder: 'جارٍ تحميل المحتوى…' },
   // ======= SHARED STATES (errors, retry, empty filters) =======
@@ -59,7 +59,7 @@ export default {
     clearCartConfirm: 'اضغط مرة أخرى للإفراغ',
   },
   announcement: {
-    freeShipping: 'شحن مجاني للطلبات فوق 50 L.E',
+    freeShipping: 'شحن مجاني للطلبات فوق 50 جنيه مصري',
     shopNow: 'تسوق الآن',
   },
   hero: {
@@ -116,7 +116,7 @@ export default {
   },
   category: {
     products: '{count} منتجات',
-    freeShipping: 'شحن مجاني للطلبات فوق 50 L.E',
+    freeShipping: 'شحن مجاني للطلبات فوق 50 جنيه مصري',
     notFound: 'التصنيف غير موجود',
     backToHome: 'العودة للرئيسية',
   },
@@ -151,7 +151,7 @@ export default {
     decreaseQty: 'إنقاص الكمية',
     increaseQty: 'زيادة الكمية',
     // ======= TRUST BADGES =======
-    featureShipping: 'شحن مجاني للطلبات فوق 50 L.E',
+    featureShipping: 'شحن مجاني للطلبات فوق 50 جنيه مصري',
     featureSecure: 'دفع آمن وإرجاع سهل',
     featureSustainable: 'أقمشة من مصادر مستدامة',
   },
