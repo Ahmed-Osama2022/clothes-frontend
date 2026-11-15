@@ -49,6 +49,8 @@ export default {
     categories: 'Categories',
     checkoutSoon: 'Checkout is coming soon',
     checkoutUnavailable: 'Checkout is unavailable while the shop is offline.',
+    unavailableLine: 'No longer available',
+    resolveUnavailable: 'Remove the unavailable item before checking out',
   },
   announcement: {
     freeShipping: 'Free shipping on orders over $50',
@@ -127,14 +129,20 @@ export default {
     selectColor: 'Select color',
     inStock: 'In stock',
     outOfStock: 'Out of stock',
+    soldOut: 'Sold out',
+    pickColor: 'Pick a color',
+    notAvailableInSize: 'Not available in {size}',
+    colorNotAvailableInSize: '{color} is out of stock in {size} — pick another color',
     lowStock: 'Only {count} left in stock',
-    stockUnavailable: 'Stock currently unavailable',
     selectOptionsFirst: 'Please pick a size and a color first',
     variantUnavailable: 'That size and color combination is not available',
     variantOutOfStock: 'That size and color is out of stock',
     // ======= CART =======
     addToCart: 'Add to Cart',
     addedToCartWithVariant: '{name} ({size}, {color}) added to cart',
+    cartFull: 'You already have every available unit of this size and color in your cart',
+    cartHasAll: 'All {count} available units are already in your cart',
+    inCartMax: 'Maximum in cart',
     decreaseQty: 'Decrease quantity',
     increaseQty: 'Increase quantity',
     // ======= TRUST BADGES =======
@@ -212,4 +220,4 @@ export default {
     notAvailable: 'This page is not available right now.',
     notAvailableHint: 'Please check back later, or continue shopping.',
   },
-}
+};

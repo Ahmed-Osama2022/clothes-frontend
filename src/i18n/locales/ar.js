@@ -49,6 +49,8 @@ export default {
     categories: 'التصنيفات',
     checkoutSoon: 'إتمام الشراء قريبًا',
     checkoutUnavailable: 'إتمام الشراء غير متاح أثناء انقطاع المتجر.',
+    unavailableLine: 'لم يعد متاحًا',
+    resolveUnavailable: 'أزل المنتج غير المتاح قبل إتمام الشراء',
   },
   announcement: {
     freeShipping: 'شحن مجاني للطلبات فوق $50',
@@ -127,14 +129,20 @@ export default {
     selectColor: 'اختر اللون',
     inStock: 'متوفر',
     outOfStock: 'غير متوفر',
+    soldOut: 'نفد المخزون',
+    pickColor: 'اختر لونًا',
+    notAvailableInSize: 'غير متاح في مقاس {size}',
+    colorNotAvailableInSize: '{color} غير متوفر في مقاس {size} — اختر لونًا آخر',
     lowStock: 'بقيت {count} قطع فقط',
-    stockUnavailable: 'المخزون غير متاح حاليًا',
     selectOptionsFirst: 'يرجى اختيار المقاس واللون أولًا',
     variantUnavailable: 'هذا المقاس واللون غير متاحين',
     variantOutOfStock: 'هذا المقاس واللون غير متوفرين',
     // ======= CART =======
     addToCart: 'أضف إلى السلة',
     addedToCartWithVariant: 'تمت إضافة {name} ({size}، {color}) إلى السلة',
+    cartFull: 'لديك بالفعل كل الكميات المتاحة من هذا المقاس واللون في سلتك',
+    cartHasAll: 'كل الكميات المتاحة ({count}) موجودة في سلتك',
+    inCartMax: 'الحد الأقصى في السلة',
     decreaseQty: 'إنقاص الكمية',
     increaseQty: 'زيادة الكمية',
     // ======= TRUST BADGES =======
@@ -212,4 +220,4 @@ export default {
     notAvailable: 'هذه الصفحة غير متاحة حاليًا.',
     notAvailableHint: 'يرجى المحاولة لاحقًا أو متابعة التسوق.',
   },
-}
+};

@@ -6,23 +6,45 @@ import { defineStore } from 'pinia';
 // same product in two sizes/colors stays two separate lines.
 //
 // Line snapshot (what the UI renders, exactly like a DB row):
-//   { variantId, productId, slug, name, price, image, size, color, colorHex, sku, qty, maxQty }
+//   { variantId, productId, slug, name, price, image, size, color, colorHex, sku,
+//     qty, maxQty, available }
+//
+// `maxQty` is the stock snapshot taken when the line was added. It is refreshed
+// by `syncProduct()` whenever the product detail page loads fresh variants, so a
+// line can never promise more units than the API currently has.
+// `available` flips to false when the variant is gone or sold out — the drawer
+// shows it and checkout refuses until the shopper removes it.
 //
 // Usage:
-//   cart.add(product, variant, qty)   // merge qty when the variant is already in
+//   cart.add(product, variant, qty)   // returns the units actually added (0 = full)
 //   cart.setQty(line, qty)            // 0 removes; clamped to `maxQty` (stock)
 //   cart.remove(line)
+//   cart.qtyOf(variantId)             // units of that variant already in the cart
+//   cart.roomFor(variant)             // how many more units can be added
+//   cart.syncProduct(product)         // re-clamp persisted lines to fresh stock
 const STORAGE_KEY = 'cart_key';
+
+// `maxQty` may be missing on very old lines; treat those as "unknown but 1".
+const stockOf = (line) => Math.max(0, Number(line?.maxQty ?? line?.qty ?? 1));
 
 // Lines from the pre-API cart had no `variantId`; they cannot be mapped to a
 // real variant, so they are dropped on load instead of breaking checkout.
 const isValidLine = (item) => item && item.variantId && Number.isFinite(Number(item.qty));
 
+const normalizeLine = (item) => ({
+  ...item,
+  qty: Math.max(1, Number(item.qty)),
+  maxQty: stockOf(item),
+  // Lines stored before the `available` flag existed are treated as available;
+  // `syncProduct()` corrects them on the next product visit.
+  available: item.available !== false,
+});
+
 const loadInitial = () => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter(isValidLine) : [];
+    return Array.isArray(parsed) ? parsed.filter(isValidLine).map(normalizeLine) : [];
   } catch {
     return [];
   }
@@ -35,19 +57,42 @@ export const useCartStore = defineStore('cart', {
     items: loadInitial(),
   }),
   getters: {
-    count: (state) => state.items.reduce((sum, item) => sum + item.qty, 0),
-    total: (state) => state.items.reduce((sum, item) => sum + item.price * item.qty, 0),
+    count: (state) => state.items.reduce((sum, item) => sum + (item.available === false ? 0 : item.qty), 0),
+    total: (state) =>
+      state.items.reduce((sum, item) => sum + (item.available === false ? 0 : item.price * item.qty), 0),
     isEmpty: (state) => state.items.length === 0,
+    // True when a persisted line can no longer be bought; checkout must stop.
+    hasUnavailable: (state) => state.items.some((item) => item.available === false),
+    // Units of one variant currently in the cart (drives the max-in-cart rules).
+    qtyOf: (state) => (variantId) =>
+      state.items.find((item) => String(item.variantId) === String(variantId))?.qty ?? 0,
   },
   actions: {
+    // How many more units of `variant` the cart can take right now.
+    roomFor(variant) {
+      if (!variant?.id || !variant.available) return 0;
+      const stock = Math.max(0, Number(variant.quantity ?? 0));
+      return Math.max(0, stock - this.qtyOf(variant.id));
+    },
+
+    // Returns the units actually added: 0 means "already at max stock" or the
+    // variant is unavailable, so callers must not show a success message.
     add(product, variant, qty = 1) {
-      if (!variant?.id) return;
-      const maxQty = Number(variant.quantity ?? 0);
+      if (!variant?.id || !variant.available) return 0;
+      const stock = Math.max(0, Number(variant.quantity ?? 0));
       const key = String(variant.id);
       const existing = this.items.find((item) => lineKey(item) === key);
+      const room = Math.max(0, stock - (existing?.qty ?? 0));
+      if (room === 0) return 0;
+
+      const added = Math.min(Math.max(1, Number(qty) || 1), room);
 
       if (existing) {
-        existing.qty = Math.min(existing.qty + qty, Math.max(existing.maxQty ?? maxQty, 1));
+        // Merge into the existing line and refresh its stock/price snapshot.
+        existing.qty += added;
+        existing.maxQty = stock;
+        existing.available = true;
+        existing.price = Number(variant.price ?? product.price);
       } else {
         this.items.push({
           variantId: variant.id,
@@ -60,11 +105,13 @@ export const useCartStore = defineStore('cart', {
           color: variant.color,
           colorHex: variant.colorHex,
           sku: variant.sku,
-          qty: Math.min(qty, Math.max(maxQty, 1)),
-          maxQty,
+          qty: added,
+          maxQty: stock,
+          available: true,
         });
       }
       this.persist();
+      return added;
     },
     setQty(line, qty) {
       const key = lineKey(line);
@@ -74,7 +121,7 @@ export const useCartStore = defineStore('cart', {
         this.remove(line);
         return;
       }
-      existing.qty = Math.min(qty, Math.max(existing.maxQty ?? qty, 1));
+      existing.qty = Math.min(qty, Math.max(stockOf(existing), 1));
       this.persist();
     },
     remove(line) {
@@ -85,6 +132,39 @@ export const useCartStore = defineStore('cart', {
     clear() {
       this.items = [];
       this.persist();
+    },
+    // ======= RE-VALIDATE PERSISTED LINES =======
+    // `localStorage['cart_key']` stores a snapshot, so live stock/price can move
+    // under it. The product detail refetches variants on every visit; this keeps
+    // the matching cart lines honest (stock cap, price, sold-out flag).
+    // Lines for *other* products are left alone until their own page is visited —
+    // the real guarantee is order-time validation on the server.
+    // TODO(api): POST /orders must re-check stock and answer 409 when short.
+    syncProduct(product) {
+      if (!product?.variants?.length) return;
+      const byId = new Map(product.variants.map((variant) => [String(variant.id), variant]));
+      let changed = false;
+
+      this.items = this.items.map((line) => {
+        const variant = byId.get(String(line.variantId));
+        if (!variant) return line;
+
+        const stock = Math.max(0, Number(variant.quantity ?? 0));
+        const available = variant.available && stock > 0;
+        // A sold-out line keeps 1 unit so the shopper still sees it (and can
+        // remove it) — its qty/total stop counting until it comes back.
+        const qty = Math.min(line.qty, Math.max(stock, 1));
+        const price = Number(variant.price ?? product.price);
+
+        if (qty === line.qty && price === line.price && stock === line.maxQty && available === line.available) {
+          return line;
+        }
+
+        changed = true;
+        return { ...line, qty, price, maxQty: stock, available };
+      });
+
+      if (changed) this.persist();
     },
     persist() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.items));

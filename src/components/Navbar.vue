@@ -62,6 +62,9 @@ const setQty = (item, delta) => {
   cart.setQty(item, item.qty + delta);
 };
 
+// The plus button is disabled at the stock cap, so it can't silently no-op.
+const atStockCap = (item) => item.qty >= Math.max(Number(item.maxQty ?? item.qty), 1);
+
 // Checkout is a must-do feature but cannot run while the shop is unreachable
 // (server-side stock/price check). Keep the button, explain the outage.
 const isShopUnavailable = computed(() => Boolean(catalog.error));
@@ -70,6 +73,12 @@ const checkout = () => {
   isCartOpen.value = false;
   if (isShopUnavailable.value) {
     toast.error(t('nav.checkoutUnavailable'));
+    return;
+  }
+  // Persisted lines are re-validated on the product page; one that no longer
+  // exists / is sold out must be removed before the order can be placed.
+  if (cart.hasUnavailable) {
+    toast.error(t('nav.resolveUnavailable'));
     return;
   }
   toast.info(t('nav.checkoutSoon'));
@@ -210,7 +219,10 @@ const checkout = () => {
                   </button>
                 </div>
 
-                <ul v-if="cart.items.length" class="flex-1 min-h-0 overflow-y-auto divide-y divide-ink-100 md:max-h-72">
+                <ul
+                  v-if="cart.items.length"
+                  class="flex-1 min-h-0 overflow-y-auto divide-y divide-ink-100 md:max-h-72"
+                >
                   <!-- ======= CART LINE =======
                        Cart lines are keyed by id+size (see src/stores/cart.js).
                        Add the chosen size badge to the line so size isn't lost. -->
@@ -228,7 +240,10 @@ const checkout = () => {
                           <i class="pi pi-times text-xs" aria-hidden="true"></i>
                         </button>
                       </div>
-                      <p v-if="item.size" class="mt-1 flex items-center gap-1.5 text-[11px] font-medium text-ink-500">
+                      <p
+                        v-if="item.size"
+                        class="mt-1 flex items-center gap-1.5 text-[11px] font-medium text-ink-500"
+                      >
                         <span>{{ t('nav.size') }}:</span>
                         <span class="font-semibold text-primary-600">{{ item.size }}</span>
                         <template v-if="item.color">
@@ -245,6 +260,15 @@ const checkout = () => {
                       <p class="mt-0.5 text-xs font-semibold text-primary-600">
                         ${{ (item.price * item.qty).toFixed(2) }}
                       </p>
+                      <!-- A persisted line can go stale: stock changed or the
+                           variant was deactivated after it was added. -->
+                      <p
+                        v-if="item.available === false"
+                        class="mt-1 flex items-center gap-1 text-[11px] font-medium text-rose-500"
+                      >
+                        <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+                        {{ t('nav.unavailableLine') }}
+                      </p>
                       <div class="mt-1.5 flex items-center gap-2">
                         <button
                           type="button"
@@ -254,11 +278,15 @@ const checkout = () => {
                         >
                           <i class="pi pi-minus text-xs md:text-base" aria-hidden="true"></i>
                         </button>
-                        <span class="w-6 text-center text-sm font-medium text-ink-900 md:w-8 md:text-base md:font-semibold">{{ item.qty }}</span>
+                        <span
+                          class="w-6 text-center text-sm font-medium text-ink-900 md:w-8 md:text-base md:font-semibold"
+                          >{{ item.qty }}</span
+                        >
                         <button
                           type="button"
                           :aria-label="t('nav.increaseQty')"
-                          class="rounded-md bg-ink-100 p-1.5 text-ink-600 transition duration-200 hover:bg-ink-200 active:scale-90 md:p-2.5"
+                          :disabled="atStockCap(item)"
+                          class="rounded-md bg-ink-100 p-1.5 text-ink-600 transition duration-200 hover:bg-ink-200 active:scale-90 disabled:cursor-not-allowed disabled:opacity-40 md:p-2.5"
                           @click="setQty(item, 1)"
                         >
                           <i class="pi pi-plus text-xs md:text-base" aria-hidden="true"></i>
@@ -331,13 +359,10 @@ const checkout = () => {
                The small right-side line is the editorial eyebrow from
                src/data/site.js -> categoryEyebrow(slug). -->
           <div class="mt-2 border-t border-ink-100 pt-3">
-            <p class="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-400">{{ t('nav.categories') }}</p>
-            <div
-              v-if="isCategoriesLoading"
-              role="status"
-              aria-live="polite"
-              class="space-y-3 px-3 py-2.5"
-            >
+            <p class="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-400">
+              {{ t('nav.categories') }}
+            </p>
+            <div v-if="isCategoriesLoading" role="status" aria-live="polite" class="space-y-3 px-3 py-2.5">
               <!-- ======= CATEGORIES LOADING SKELETON (replaces the old plain-text loader) ======= -->
               <SkeletonBlock class="h-4 w-3/4" />
               <SkeletonBlock class="h-4 w-1/2" />

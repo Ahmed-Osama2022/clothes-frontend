@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { useCatalogStore } from '../stores/catalog';
+import { sortSizes, useCatalogStore, variantSummary } from '../stores/catalog';
 import { useLocaleStore } from '../stores/locale';
 import { useCartStore } from '../stores/cart';
 import { useToastStore } from '../stores/toast';
@@ -66,9 +66,17 @@ const gallery = computed(() => product.value?.images ?? []);
 // ======= SIZE × COLOR VARIANTS =======
 // Variants arrive as one row per size+color (XS..XL × White/Black/Beige/Navy).
 // `available` is computed in the store from `isActive` + `quantity > 0`.
+// Behaviour (see AGENTS.md → stock rules):
+//   - size buttons are TRUTHFUL: disabled only when that size is sold out in
+//     every color ("Out of stock").
+//   - color buttons are GUIDED: with a size picked, only colors that size has in
+//     stock stay clickable ("Not available in {size}" elsewhere).
+//   - clicking a size never swaps the color behind the shopper's back; a
+//     conflicting color is cleared with an inline hint instead.
 const variants = computed(() => product.value?.variants ?? []);
+const summary = computed(() => variantSummary(product.value));
 
-const sizes = computed(() => [...new Set(variants.value.map((variant) => variant.size))]);
+const sizes = computed(() => sortSizes(variants.value.map((variant) => variant.size)));
 
 const colors = computed(() => {
   const seen = new Map();
@@ -86,37 +94,60 @@ const findVariant = (size, color) =>
 
 const selectedVariant = computed(() => findVariant(selectedSize.value, selectedColor.value));
 
-// A size is selectable when the chosen color has it in stock. With no color
-// chosen yet, the size is enabled if ANY color has it in stock.
-const isSizeEnabled = (size) => {
-  const pool = selectedColor.value ? [findVariant(size, selectedColor.value)] : variants.value;
-  return pool.some((variant) => variant && variant.size === size && variant.available);
-};
+// A size is offered when ANY color has it in stock (independent of the color
+// picked) — a struck-through size therefore always means "sold out everywhere".
+const isSizeEnabled = (size) => variants.value.some((variant) => variant.size === size && variant.available);
 
+// A color is offered when the chosen size has it in stock. With no size picked
+// yet, it is offered when any size has it in stock.
 const isColorEnabled = (color) => {
-  const pool = selectedSize.value ? [findVariant(selectedSize.value, color)] : variants.value;
-  return pool.some((variant) => variant && variant.color === color && variant.available);
+  if (!selectedSize.value) return variants.value.some((variant) => variant.color === color && variant.available);
+  return Boolean(findVariant(selectedSize.value, color)?.available);
 };
 
-const hasStock = computed(() => variants.value.some((variant) => variant.available));
-const maxQty = computed(() => Math.max(0, selectedVariant.value?.quantity ?? 0));
-const price = computed(() => selectedVariant.value?.price ?? product.value?.price ?? 0);
-const canAdd = computed(() => Boolean(selectedVariant.value?.available) && maxQty.value > 0);
+// Swatch tooltip/aria label: the color name when offered, otherwise the reason.
+const colorLabel = (color) => {
+  if (isColorEnabled(color)) return color;
+  return selectedSize.value
+    ? t('product.notAvailableInSize', { size: selectedSize.value })
+    : t('product.outOfStock');
+};
 
-// Choosing a size auto-switches to an in-stock color for that size (and vice
-// versa) so the shopper never ends up on a dead combination.
+const maxQty = computed(() => Math.max(0, selectedVariant.value?.quantity ?? 0));
+// Units of the selected variant already in the cart. The CTA is capped by the
+// live stock so a second "add" can never fake a success (see stores/cart.js).
+const inCartQty = computed(() => (selectedVariant.value ? cart.qtyOf(selectedVariant.value.id) : 0));
+const remaining = computed(() => Math.max(0, maxQty.value - inCartQty.value));
+const maxAddable = computed(() => Math.min(remaining.value, 10));
+const price = computed(() => selectedVariant.value?.price ?? product.value?.price ?? 0);
+const canAdd = computed(() => Boolean(selectedVariant.value?.available) && remaining.value > 0);
+
+// ======= WHY A COLOR IS NOT OFFERED =======
+// `conflict` holds the pair that got cleared so the message can be re-rendered
+// (and re-translated) without storing a frozen string.
+const conflict = ref(null);
+const conflictMessage = computed(() =>
+  conflict.value ? t('product.colorNotAvailableInSize', conflict.value) : '',
+);
+
 const selectSize = (size) => {
   selectedSize.value = size;
-  if (selectedColor.value && findVariant(size, selectedColor.value)?.available) return;
-  const fallback = variants.value.find((variant) => variant.size === size && variant.available);
-  if (fallback) selectedColor.value = fallback.color;
+  if (!selectedColor.value) {
+    conflict.value = null;
+    return;
+  }
+  if (findVariant(size, selectedColor.value)?.available) {
+    conflict.value = null;
+    return;
+  }
+  // Never jump to another color silently: clear the choice and explain it.
+  conflict.value = { color: selectedColor.value, size };
+  selectedColor.value = '';
 };
 
 const selectColor = (color) => {
   selectedColor.value = color;
-  if (selectedSize.value && findVariant(selectedSize.value, color)?.available) return;
-  const fallback = variants.value.find((variant) => variant.color === color && variant.available);
-  if (fallback) selectedSize.value = fallback.size;
+  conflict.value = null;
 };
 
 // Default selection = first in-stock variant; otherwise first variant so the
@@ -126,24 +157,59 @@ const resetSelection = () => {
   const first = list.find((variant) => variant.available) ?? list[0] ?? null;
   selectedSize.value = first?.size ?? '';
   selectedColor.value = first?.color ?? '';
+  conflict.value = null;
   qty.value = 1;
 };
+
+// ======= STOCK LABEL =======
+// The badge under the price is the single source of truth for the chosen pair.
+const LOW_STOCK_THRESHOLD = 5;
+
+const stockState = computed(() => {
+  if (!summary.value.hasStock) return 'soldout';
+  if (!selectedSize.value || !selectedColor.value) return 'incomplete';
+  if (!selectedVariant.value?.available) return 'outofstock';
+  return maxQty.value <= LOW_STOCK_THRESHOLD ? 'low' : 'instock';
+});
+
+const stockBadge = computed(() => {
+  switch (stockState.value) {
+    case 'soldout':
+      return { icon: 'pi-ban', tone: 'text-rose-600', text: t('product.soldOut') };
+    case 'outofstock':
+      return { icon: 'pi-times-circle', tone: 'text-rose-500', text: t('product.outOfStock') };
+    case 'low':
+      return {
+        icon: 'pi-exclamation-circle',
+        tone: 'text-amber-600',
+        text: t('product.lowStock', { count: maxQty.value }),
+      };
+    case 'incomplete':
+      return { icon: 'pi-info-circle', tone: 'text-ink-400', text: t('product.pickColor') };
+    default:
+      return { icon: 'pi-check-circle', tone: 'text-emerald-600', text: t('product.inStock') };
+  }
+});
 
 // ======= QUANTITY =======
 const qty = ref(1);
 const changeQty = (delta) => {
-  const ceiling = Math.min(Math.max(maxQty.value, 1), 10);
+  const ceiling = Math.max(1, maxAddable.value);
   qty.value = Math.min(ceiling, Math.max(1, qty.value + delta));
 };
 
-// Reset when the product (or locale) swaps or the chosen variant changes,
-// keeping the quantity inside the new variant's stock.
-watch(product, () => {
+// Reset when the product (or locale) swaps, and re-validate the persisted cart
+// lines for this product against the fresh stock/price we just fetched.
+watch(product, (value) => {
   activeImage.value = 0;
   resetSelection();
+  cart.syncProduct(value);
 });
-watch(selectedVariant, () => {
-  if (qty.value > maxQty.value) qty.value = Math.max(1, Math.min(maxQty.value, 10));
+// Keep the picker inside the units still allowed (cart + stock), both when the
+// variant changes and when the cart itself grows.
+watch([selectedVariant, remaining], () => {
+  const ceiling = Math.max(1, maxAddable.value);
+  if (qty.value > ceiling) qty.value = ceiling;
 });
 
 // ======= ADD TO CART =======
@@ -161,7 +227,15 @@ const addToCart = () => {
     toast.error(t('product.variantOutOfStock'));
     return;
   }
-  cart.add(product.value, selectedVariant.value, qty.value);
+
+  // `cart.add` returns the units actually added — 0 means the cart already
+  // holds every available unit, so no success toast is shown.
+  const added = cart.add(product.value, selectedVariant.value, qty.value);
+  if (!added) {
+    toast.error(t('product.cartFull'));
+    return;
+  }
+
   toast.success(
     t('product.addedToCartWithVariant', {
       name: product.value.name,
@@ -285,7 +359,9 @@ const features = [
 
           <!-- ======= PRODUCT INFO ======= -->
           <div class="flex flex-col" data-aos="fade-up">
-            <p class="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-primary-500">
+            <p
+              class="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-primary-500"
+            >
               <i class="pi pi-tag" aria-hidden="true"></i>
               {{ categoryTitle }}
             </p>
@@ -295,26 +371,37 @@ const features = [
               {{ $t('product.price', { price: Number(price).toFixed(2) }) }}
             </p>
 
+            <!-- ======= STOCK LABEL (single source of truth for size + color) =======
+                 States: In stock / Only N left / Out of stock (pair) / Sold out
+                 (whole product) / Pick a color (selection incomplete).
+                 Announced politely so screen readers hear the change on click. -->
+            <p
+              class="mt-2 flex items-center gap-1.5 text-sm font-medium"
+              :class="stockBadge.tone"
+              role="status"
+              aria-live="polite"
+            >
+              <i class="pi" :class="stockBadge.icon" aria-hidden="true"></i>
+              {{ stockBadge.text }}
+            </p>
+
             <p class="mt-4 leading-relaxed text-ink-500">
               {{ product.description || $t('product.noDescription') }}
             </p>
 
             <!-- ======= SIZE SELECTOR =======
-                 Sizes come from product.variants[].size. Unavailable combos are
-                 disabled/struck-through. -->
+                 Sizes come from product.variants[].size, sorted by the canonical
+                 scale (XS → XL). A size is DISABLED only when it is sold out in
+                 every color — never because of the color currently picked. -->
             <div class="mt-6">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <p class="text-sm font-semibold text-ink-700">{{ $t('product.selectSize') }}</p>
-                <p v-if="selectedVariant && selectedVariant.available" class="flex items-center gap-1 text-xs font-medium text-emerald-600">
-                  <i class="pi pi-check-circle" aria-hidden="true"></i>
-                  {{ $t('product.inStock') }}
-                </p>
-                <p v-else-if="selectedVariant" class="text-xs font-medium text-rose-500">
-                  {{ $t('product.outOfStock') }}
-                </p>
-              </div>
+              <p class="text-sm font-semibold text-ink-700">{{ $t('product.selectSize') }}</p>
 
-              <div role="group" :aria-label="t('product.selectSize')" class="mt-3 flex flex-wrap gap-2">
+              <div
+                role="group"
+                :aria-label="t('product.selectSize')"
+                :aria-describedby="conflictMessage ? 'variant-hint' : undefined"
+                class="mt-3 flex flex-wrap gap-2"
+              >
                 <button
                   v-for="size in sizes"
                   :key="size"
@@ -338,39 +425,59 @@ const features = [
             </div>
 
             <!-- ======= COLOR SELECTOR =======
-                 Colors come from product.variants[].color + colorHex swatch. -->
+                 Colors come from product.variants[].color + colorHex swatch.
+                 With a size picked, only colors that size has in stock are
+                 clickable ("Not available in {size}" otherwise). -->
             <div class="mt-6">
               <p class="text-sm font-semibold text-ink-700">
                 {{ $t('product.selectColor') }}
                 <span v-if="selectedColor" class="font-normal text-ink-400">· {{ selectedColor }}</span>
               </p>
 
-              <div role="group" :aria-label="t('product.selectColor')" class="mt-3 flex flex-wrap gap-2.5">
+              <div
+                role="group"
+                :aria-label="t('product.selectColor')"
+                :aria-describedby="conflictMessage ? 'variant-hint' : undefined"
+                class="mt-3 flex flex-wrap gap-2.5"
+              >
                 <button
                   v-for="color in colors"
                   :key="color.color"
                   type="button"
                   :disabled="!isColorEnabled(color.color)"
                   :aria-pressed="selectedColor === color.color"
-                  :aria-label="color.color"
-                  :title="isColorEnabled(color.color) ? color.color : t('product.outOfStock')"
+                  :aria-label="colorLabel(color.color)"
+                  :title="colorLabel(color.color)"
                   class="flex h-10 w-10 items-center justify-center rounded-full ring-2 ring-offset-2 transition duration-200 active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
-                  :class="selectedColor === color.color ? 'ring-primary-600' : 'ring-ink-200 hover:ring-primary-300'"
+                  :class="
+                    selectedColor === color.color ? 'ring-primary-600' : 'ring-ink-200 hover:ring-primary-300'
+                  "
                   @click="selectColor(color.color)"
                 >
-                  <span class="h-7 w-7 rounded-full ring-1 ring-ink-900/10" :style="{ backgroundColor: color.colorHex }"></span>
+                  <span
+                    class="h-7 w-7 rounded-full ring-1 ring-ink-900/10"
+                    :style="{ backgroundColor: color.colorHex }"
+                  ></span>
                 </button>
               </div>
 
-              <p v-if="!hasStock" class="mt-2 flex items-center gap-1 text-xs font-medium text-rose-500">
-                <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
-                {{ $t('product.stockUnavailable') }}
+              <!-- The cleared color choice is explained here instead of being
+                   swapped silently when the shopper picks another size. -->
+              <p
+                v-if="conflictMessage"
+                id="variant-hint"
+                class="mt-2 flex items-center gap-1 text-xs font-medium text-amber-600"
+              >
+                <i class="pi pi-info-circle" aria-hidden="true"></i>
+                {{ conflictMessage }}
               </p>
             </div>
 
             <!-- ======= QTY + ADD TO CART =======
-                 Quantity is capped by the selected variant's `quantity`
-                 (max 10 per add for a sensible cart). -->
+                 Quantity is capped by BOTH the variant's remaining stock and the
+                 units already in the cart (max 10 per add). The CTA is disabled
+                 as soon as the cart holds every available unit, so a second
+                 "add" can never show a fake success toast. -->
             <div class="mt-7 flex flex-col gap-4 sm:flex-row sm:items-center">
               <div class="flex items-center gap-1 rounded-lg border border-ink-200 bg-white p-1">
                 <button
@@ -387,7 +494,7 @@ const features = [
                   type="button"
                   :aria-label="t('product.increaseQty')"
                   class="rounded-md p-2 text-ink-600 transition duration-200 hover:bg-ink-100 active:scale-90 disabled:opacity-40"
-                  :disabled="qty >= Math.min(Math.max(maxQty, 1), 10)"
+                  :disabled="qty >= Math.max(1, maxAddable)"
                   @click="changeQty(1)"
                 >
                   <i class="pi pi-plus text-xs" aria-hidden="true"></i>
@@ -401,12 +508,20 @@ const features = [
                 @click="addToCart"
               >
                 <i class="pi pi-cart-plus" aria-hidden="true"></i>
-                {{ $t('product.addToCart') }}
+                {{
+                  selectedVariant?.available && remaining === 0 ? $t('product.inCartMax') : $t('product.addToCart')
+                }}
               </button>
             </div>
 
-            <p v-if="canAdd && maxQty <= 5" class="mt-2 text-xs font-medium text-amber-600">
-              {{ $t('product.lowStock', { count: maxQty }) }}
+            <!-- Every unit of this size/color is already in the cart: say so
+                 instead of leaving the shopper guessing why the CTA is grey. -->
+            <p
+              v-if="selectedVariant?.available && remaining === 0"
+              class="mt-2 flex items-center gap-1 text-xs font-medium text-amber-600"
+            >
+              <i class="pi pi-check-circle" aria-hidden="true"></i>
+              {{ $t('product.cartHasAll', { count: maxQty }) }}
             </p>
 
             <!-- ======= TRUST FEATURES ======= -->

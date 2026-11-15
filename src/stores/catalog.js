@@ -11,7 +11,7 @@ import { useLocaleStore } from './locale';
 // Normalized product:
 //   { id, slug, name (localized), baseName (EN), description, price,
 //     isFeatured, category (slug), categoryName (EN), images[], image,
-//     variants: [{ id, size, color, colorHex, sku, price, quantity, available }] }
+//     variants: [{ id, size, color, colorHex, sku, price, quantity, active, available }] }
 //
 // API gaps handled client-side (documented, not removed):
 //   - shop filters / sort / search / pagination (no query support server-side)
@@ -30,6 +30,36 @@ const toNumber = (value, fallback = 0) => {
   return Number.isFinite(parsed) ? parsed : fallback;
 };
 
+// ======= CANONICAL SIZE ORDER =======
+// `variants[].sortOrder` is 0 on every row and the API array order is arbitrary
+// (S, XS, XL, M, L), so the UI sorts sizes itself. Unknown sizes (e.g. "One
+// Size") keep the API order after the known ones.
+// TODO(api): replace with a `sizeSortOrder` column when the API exposes one.
+export const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', '4XL', '5XL'];
+
+export const sizeRank = (size) => {
+  const index = SIZE_ORDER.indexOf(String(size ?? '').toUpperCase());
+  return index === -1 ? SIZE_ORDER.length : index;
+};
+
+export const sortSizes = (sizes) =>
+  [...new Set(sizes)].sort((a, b) => sizeRank(a) - sizeRank(b) || String(a).localeCompare(String(b)));
+
+// ======= STOCK SUMMARY =======
+// Shared by the product page (sold-out state) and the product cards (badge).
+// `soldOut` is true when the product exists but no variant can be bought.
+export const variantSummary = (product) => {
+  const list = product?.variants ?? [];
+  const inStockCount = list.filter((variant) => variant.available).length;
+
+  return {
+    totalVariants: list.length,
+    inStockCount,
+    hasStock: inStockCount > 0,
+    soldOut: inStockCount === 0,
+  };
+};
+
 const mapVariant = (variant, productPrice) => ({
   id: variant.id,
   size: variant.size,
@@ -39,6 +69,9 @@ const mapVariant = (variant, productPrice) => ({
   // Variant price is an override; null means "use the product price".
   price: variant.price == null ? productPrice : toNumber(variant.price, productPrice),
   quantity: toNumber(variant.quantity),
+  // `isActive: false` variants are kept (not filtered out) so the selector can
+  // show a deactivated size/color as unavailable instead of making it vanish.
+  active: variant.isActive !== false,
   available: variant.isActive !== false && toNumber(variant.quantity) > 0,
 });
 
@@ -59,10 +92,10 @@ const mapProduct = (product, categorySlugByName) => {
     category: categorySlugByName[product.categoryName] || '',
     images,
     image: images[0] || FALLBACK_IMAGE,
-    // Keep the API order (XS, S, M, L, XL per color) for the size selector.
+    // Sorted by the canonical size scale (XS → XXL); colors keep the API order.
     variants: (product.variants ?? [])
-      .filter((variant) => variant.isActive !== false)
-      .map((variant) => mapVariant(variant, price)),
+      .map((variant) => mapVariant(variant, price))
+      .sort((a, b) => sizeRank(a.size) - sizeRank(b.size)),
   };
 };
 
@@ -92,7 +125,7 @@ let inflightLocale = null;
 // load. When the backend is unreachable we keep showing it with a "saved data"
 // notice (ConnectivityBanner) instead of a blank page or fake products.
 // sessionStorage (not localStorage) keeps it per-tab and clears on tab close.
-const CACHE_KEY = 'catalog_cache_v1';
+const CACHE_KEY = 'catalog_cache_v2';
 
 const readCache = () => {
   try {
@@ -108,10 +141,7 @@ const readCache = () => {
 const writeCache = (locale, categories, products) => {
   try {
     if (typeof sessionStorage === 'undefined') return;
-    sessionStorage.setItem(
-      CACHE_KEY,
-      JSON.stringify({ locale, categories, products, savedAt: Date.now() }),
-    );
+    sessionStorage.setItem(CACHE_KEY, JSON.stringify({ locale, categories, products, savedAt: Date.now() }));
   } catch {
     // storage full/blocked — caching is best-effort only
   }
@@ -141,12 +171,14 @@ export const useCatalogStore = defineStore('catalog', {
     productBySlug: (state) => (slug) => state.products.find((product) => product.slug === slug) ?? null,
     productsByCategory: (state) => (slug) => state.products.filter((product) => product.category === slug),
     featuredProducts: (state) => state.products.filter((product) => product.isFeatured),
-    relatedTo: (state) => (product, limit = 4) =>
-      product && product.category
-        ? state.products
-            .filter((item) => item.category === product.category && item.id !== product.id)
-            .slice(0, limit)
-        : [],
+    relatedTo:
+      (state) =>
+      (product, limit = 4) =>
+        product && product.category
+          ? state.products
+              .filter((item) => item.category === product.category && item.id !== product.id)
+              .slice(0, limit)
+          : [],
     categorySlugByName: (state) =>
       Object.fromEntries(state.categories.map((category) => [category.name, category.slug])),
   },

@@ -1,6 +1,8 @@
 <script setup>
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
+import { variantSummary } from '../stores/catalog';
 import { useCartStore } from '../stores/cart';
 import { useToastStore } from '../stores/toast';
 
@@ -21,6 +23,9 @@ const router = useRouter();
 const cart = useCartStore();
 const toast = useToastStore();
 
+// Sold out = the product exists but no variant can be bought.
+const stock = computed(() => variantSummary(props.product));
+
 const openProduct = () => router.push({ name: 'product', params: { slug: props.product.slug } });
 
 const addToCart = () => {
@@ -30,7 +35,13 @@ const addToCart = () => {
     toast.error(t('product.variantOutOfStock'));
     return;
   }
-  cart.add(props.product, variant, 1);
+  // `cart.add` returns the units actually added — 0 means the cart already holds
+  // every available unit, so no success toast.
+  const added = cart.add(props.product, variant, 1);
+  if (!added) {
+    toast.error(t('product.cartFull'));
+    return;
+  }
   toast.success(
     t('product.addedToCartWithVariant', {
       name: props.product.name,
@@ -56,6 +67,7 @@ const addToCart = () => {
         :alt="product.name"
         loading="lazy"
         class="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105 md:aspect-[4/5]"
+        :class="stock.soldOut ? 'opacity-60 grayscale' : ''"
       />
       <span
         v-if="badge"
@@ -63,10 +75,19 @@ const addToCart = () => {
       >
         {{ badge }}
       </span>
+      <!-- Sold-out products keep the card clickable (the detail page explains
+           the sizes) but the quick-add overlay is disabled. -->
+      <span
+        v-if="stock.soldOut"
+        class="absolute right-4 top-4 rounded-full bg-ink-900/85 px-3 py-1 text-xs font-semibold text-white"
+      >
+        {{ t('product.soldOut') }}
+      </span>
       <button
         type="button"
         :aria-label="t('product.addToCart')"
-        class="absolute inset-x-4 bottom-4 flex items-center justify-center gap-2 translate-y-12 rounded-lg bg-ink-900/90 py-2.5 text-sm font-semibold text-white opacity-0 transition-all duration-200 hover:bg-primary-600 group-hover:translate-y-0 group-hover:opacity-100 active:scale-90"
+        :disabled="stock.soldOut"
+        class="absolute inset-x-4 bottom-4 flex items-center justify-center gap-2 translate-y-12 rounded-lg bg-ink-900/90 py-2.5 text-sm font-semibold text-white opacity-0 transition-all duration-200 hover:bg-primary-600 group-hover:translate-y-0 group-hover:opacity-100 active:scale-90 disabled:cursor-not-allowed disabled:bg-ink-400"
         @click.stop="addToCart"
       >
         <i class="pi pi-cart-plus" aria-hidden="true"></i>
