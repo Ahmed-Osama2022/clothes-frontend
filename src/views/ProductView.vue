@@ -319,7 +319,7 @@ const features = [
 
     <!-- ======= PRODUCT DETAIL ======= -->
     <template v-else>
-      <section class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <section class="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
         <!-- ======= BREADCRUMB (slugs come from the API) ======= -->
         <nav class="mb-6 text-sm text-ink-500" data-aos="fade-up">
           <RouterLink to="/" class="hover:text-primary-600">{{ $t('product.home') }}</RouterLink>
