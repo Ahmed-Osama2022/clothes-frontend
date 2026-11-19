@@ -4,9 +4,19 @@ import { i18n } from '../i18n';
 import { useLocaleStore } from './locale';
 
 // ======= CATALOG STORE (single source of truth for shop data) =======
-// Fetches GET /categories + GET /products once per locale and normalizes the API
-// shapes into what the UI needs. Everything the components render (home, shop,
-// category, product, cart, related) comes from here — no mock files.
+// Fetches GET /categories and GET /products, each ONCE per locale per resource,
+// and normalizes the API shapes into what the UI needs. Everything the components
+// render (home, shop, category, product, cart, related) comes from here.
+//
+// Loading is split on purpose (fewer API calls, nothing fetched before it is
+// needed):
+//   - `loadCategories()` -> /categories only. The Navbar menu and the product
+//     breadcrumb need nothing more.
+//   - `loadProducts()`   -> /products only. Home / Shop / Category / the product
+//     page's lazily-revealed "You might also like" grid.
+//   - `load()`           -> both, each part de-duplicated against the other.
+//   - `fetchProduct()`   -> /products/{slug} + /products/{slug}/colors only. It
+//     never pulls the catalog list.
 //
 // Normalized product:
 //   { id, slug, name (localized), baseName (EN), description, price,
@@ -166,10 +176,13 @@ const mapCategory = (category) => {
   };
 };
 
-// Shared in-flight request so Navbar + Home + Shop asking at the same time
-// produce ONE network round-trip instead of three.
-let inflight = null;
-let inflightLocale = null;
+// Shared in-flight requests, one per resource: the Navbar (categories only), a
+// view (categories + products) and the product page's lazy related grid asking
+// at the same time still produce ONE round-trip per endpoint, never duplicates.
+let inflightCategories = null;
+let inflightCategoriesLocale = null;
+let inflightProducts = null;
+let inflightProductsLocale = null;
 
 // ======= LAST-GOOD SNAPSHOT (degraded mode) =======
 // The normalized catalog is mirrored to sessionStorage after every successful
@@ -198,13 +211,25 @@ const writeCache = (locale, categories, products) => {
   }
 };
 
+// Union of the per-endpoint errors (a failed categories call must not erase a
+// products error, and vice versa).
+const firstError = (state) => state.categoriesError || state.productsError || null;
+
 export const useCatalogStore = defineStore('catalog', {
   state: () => ({
     categories: [],
     products: [],
+    // Locale each list currently holds (null = not loaded for the active one).
+    categoriesLocale: null,
+    productsLocale: null,
+    // Locale of the last COMPLETE snapshot written to sessionStorage.
     locale: null,
-    loading: false,
-    error: null,
+    // Split counters: `loading` stays the flag the views already watch, while the
+    // per-part ones let a section skeleton only the list it actually renders.
+    pendingCategories: 0,
+    pendingProducts: 0,
+    categoriesError: null,
+    productsError: null,
     // True when the visible catalog comes from the last-good snapshot because
     // a refresh failed. Views/banner can label it as possibly out of date.
     isStale: false,
@@ -212,29 +237,45 @@ export const useCatalogStore = defineStore('catalog', {
   }),
   getters: {
     hasData: (state) => state.categories.length > 0 || state.products.length > 0,
-    isLoaded: (state) => state.locale !== null && !state.error,
+    loading: (state) => state.pendingCategories > 0 || state.pendingProducts > 0,
+    categoriesLoading: (state) => state.pendingCategories > 0,
+    productsLoading: (state) => state.pendingProducts > 0,
+    // "Is this list already the active locale?" — sections use it to skeleton the
+    // first paint instead of flashing an empty grid.
+    categoriesReady: (state) => state.categoriesLocale === useLocaleStore().locale,
+    productsReady: (state) => state.productsLocale === useLocaleStore().locale,
+    error: (state) => firstError(state),
+    isLoaded: (state) => state.categoriesLocale !== null && state.productsLocale !== null && !firstError(state),
     // Error taxonomy from src/api/client.js. `isUnavailable` = the shop can't be
     // reached right now (offline or 5xx) -> show "temporarily unavailable",
     // never the 404 page.
-    isOffline: (state) => state.error?.code === 'OFFLINE',
-    isUnavailable: (state) => ['OFFLINE', 'SERVER'].includes(state.error?.code),
+    isOffline: (state) => firstError(state)?.code === 'OFFLINE',
+    isUnavailable: (state) => ['OFFLINE', 'SERVER'].includes(firstError(state)?.code),
     categoryBySlug: (state) => (slug) => state.categories.find((category) => category.slug === slug) ?? null,
     productBySlug: (state) => (slug) => state.products.find((product) => product.slug === slug) ?? null,
     productsByCategory: (state) => (slug) => state.products.filter((product) => product.category === slug),
     featuredProducts: (state) => state.products.filter((product) => product.isFeatured),
     relatedTo:
       (state) =>
-      (product, limit = 4) =>
-        product && product.category
-          ? state.products
-              .filter((item) => item.category === product.category && item.id !== product.id)
-              .slice(0, limit)
-          : [],
+      (product, limit = 4) => {
+        if (!product) return [];
+        // Match on the stable English category name so the related grid works
+        // before /categories has answered (no dependency on the slug mapping).
+        const { categoryName, category } = product;
+        if (!categoryName && !category) return [];
+        return state.products
+          .filter(
+            (item) =>
+              item.id !== product.id &&
+              (categoryName ? item.categoryName === categoryName : item.category === category),
+          )
+          .slice(0, limit);
+      },
     categorySlugByName: (state) =>
       Object.fromEntries(state.categories.map((category) => [category.name, category.slug])),
   },
   actions: {
-    // Hydrates the visible catalog from the last-good snapshot for `locale`.
+    // Hydrates the catalog from the last-good snapshot for `locale`.
     // Returns true when something could be restored.
     applyCache(locale) {
       const cache = readCache();
@@ -242,82 +283,141 @@ export const useCatalogStore = defineStore('catalog', {
 
       this.categories = cache.categories;
       this.products = cache.products;
+      this.categoriesLocale = locale;
+      this.productsLocale = locale;
       this.locale = locale;
       this.cachedAt = cache.savedAt ?? null;
       return this.hasData;
     },
 
-    // Loads categories + products for the active locale. Cached per locale;
-    // pass { force: true } to refetch (retry button / locale switch).
-    async load({ force = false } = {}) {
-      const { locale } = useLocaleStore();
-
-      if (!force && this.locale === locale && this.hasData && !this.error) return;
-      if (!force && inflight && inflightLocale === locale) return inflight;
-
-      // Locale changed: show that locale's snapshot if we have one, otherwise
-      // clear so the skeletons show instead of the previous language.
-      if (this.locale !== locale) {
-        if (!this.applyCache(locale)) {
-          this.categories = [];
-          this.products = [];
-          this.locale = null;
-          this.cachedAt = null;
-        }
+    // A locale switch must never mix languages: restore that locale's snapshot
+    // when we have one, otherwise drop the lists so skeletons show.
+    ensureLocale(locale) {
+      if (this.categoriesLocale === locale && this.productsLocale === locale) return;
+      if (this.applyCache(locale)) {
         this.isStale = false;
+        return;
       }
+      if (this.categoriesLocale !== locale) {
+        this.categories = [];
+        this.categoriesLocale = null;
+      }
+      if (this.productsLocale !== locale) {
+        this.products = [];
+        this.productsLocale = null;
+      }
+      this.locale = null;
+      this.cachedAt = null;
+      this.isStale = false;
+    },
 
-      inflightLocale = locale;
-      this.loading = true;
-      this.error = null;
+    // Products can be mapped before /categories answered, so the category slug
+    // is linked as soon as the categories list exists (order-independent).
+    linkProductCategories() {
+      const slugs = this.categorySlugByName;
+      this.products.forEach((product) => {
+        const slug = slugs[product.categoryName];
+        if (slug) product.category = slug;
+      });
+    },
 
-      inflight = (async () => {
+    // Only a complete, single-locale catalog is worth persisting.
+    persistSnapshot() {
+      if (!this.categoriesLocale || this.categoriesLocale !== this.productsLocale) return;
+      this.locale = this.categoriesLocale;
+      this.cachedAt = Date.now();
+      writeCache(this.locale, this.categories, this.products);
+    },
+
+    // Keep the last-good catalog visible and flag it as saved data. Views show
+    // the full error block only when there is nothing to show.
+    fail(part, error) {
+      if (part === 'categories') this.categoriesError = error;
+      else this.productsError = error;
+      this.isStale = this.hasData;
+    },
+
+    // ---- categories only (Navbar menu, breadcrumb links) ----
+    // One request instead of two: the nav does not need the product list.
+    async loadCategories({ force = false } = {}) {
+      const { locale } = useLocaleStore();
+      this.ensureLocale(locale);
+
+      if (!force && this.categoriesLocale === locale) return;
+      if (!force && inflightCategories && inflightCategoriesLocale === locale) return inflightCategories;
+
+      inflightCategoriesLocale = locale;
+      this.categoriesError = null;
+      this.pendingCategories += 1;
+
+      inflightCategories = (async () => {
         try {
-          const [categoriesResponse, productsResponse] = await Promise.all([
-            getCategories(locale),
-            getProducts(locale),
-          ]);
-
-          const categories = categoriesResponse?.data ?? [];
-          const products = productsResponse?.data ?? [];
-          const categorySlugByName = Object.fromEntries(
-            categories.map((category) => [category.name, category.slug]),
-          );
-
-          this.categories = categories.map(mapCategory);
-          this.products = products.map((product) => mapProduct(product, categorySlugByName));
-          this.locale = locale;
-          this.isStale = false;
-          this.cachedAt = Date.now();
-          writeCache(locale, this.categories, this.products);
+          const response = await getCategories(locale);
+          this.categories = (response?.data ?? []).map(mapCategory);
+          this.categoriesLocale = locale;
+          this.linkProductCategories();
+          this.persistSnapshot();
         } catch (error) {
-          // Keep the last-good catalog visible and flag it as saved data.
-          // Views show the full error block only when there is nothing to show.
-          this.error = error;
-          this.isStale = this.hasData;
+          this.fail('categories', error);
         } finally {
-          this.loading = false;
-          inflight = null;
-          inflightLocale = null;
+          this.pendingCategories -= 1;
+          inflightCategories = null;
+          inflightCategoriesLocale = null;
         }
       })();
 
-      return inflight;
+      return inflightCategories;
+    },
+
+    // ---- products only (Home, Shop, Category, product page's related grid) ----
+    async loadProducts({ force = false } = {}) {
+      const { locale } = useLocaleStore();
+      this.ensureLocale(locale);
+
+      // Guard on the locale marker, not `.length`: an empty catalog is a valid
+      // API answer and must not trigger a refetch on every mount.
+      if (!force && this.productsLocale === locale) return;
+      if (!force && inflightProducts && inflightProductsLocale === locale) return inflightProducts;
+
+      inflightProductsLocale = locale;
+      this.productsError = null;
+      this.pendingProducts += 1;
+
+      inflightProducts = (async () => {
+        try {
+          const response = await getProducts(locale);
+          this.products = (response?.data ?? []).map((product) => mapProduct(product, this.categorySlugByName));
+          this.productsLocale = locale;
+          this.linkProductCategories();
+          this.persistSnapshot();
+        } catch (error) {
+          this.fail('products', error);
+        } finally {
+          this.pendingProducts -= 1;
+          inflightProducts = null;
+          inflightProductsLocale = null;
+        }
+      })();
+
+      return inflightProducts;
+    },
+
+    // Full catalog; each part is de-duplicated against whatever the Navbar or a
+    // previous page already fetched, so a second visitor costs one request.
+    load({ force = false } = {}) {
+      return Promise.all([this.loadCategories({ force }), this.loadProducts({ force })]);
     },
 
     retry() {
       return this.load({ force: true });
     },
 
-    // Product detail always comes from GET /products/{slug} so variants/stock
-    // and images are fresh. The list is loaded first for category + related.
-    // The per-color galleries (GET /products/{slug}/colors) are requested in
-    // parallel: they are a nice-to-have, so a failure there must NEVER break the
-    // page — the product-level gallery still works and `colorGroups` stays [].
+    // Product detail: GET /products/{slug} + the per-color galleries, in parallel.
+    // The catalog list is deliberately NOT requested here — the "You might also
+    // like" section asks for it only when it scrolls into view (see ProductView).
+    // A colors failure is swallowed (nice-to-have): the product gallery remains.
     async fetchProduct(slug) {
       const { locale } = useLocaleStore();
-      await this.load();
-
       const colorsRequest = getProductColors(slug, locale).catch(() => null);
 
       try {

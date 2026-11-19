@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { sortSizes, useCatalogStore, variantSummary } from '../stores/catalog';
@@ -9,14 +9,17 @@ import { useLocaleStore } from '../stores/locale';
 import { useCartStore } from '../stores/cart';
 import { useToastStore } from '../stores/toast';
 import ProductCard from '../components/ProductCard.vue';
+import ProductCardSkeleton from '../components/skeletons/ProductCardSkeleton.vue';
 import SkeletonBlock from '../components/skeletons/SkeletonBlock.vue';
 import ErrorState from '../components/ErrorState.vue';
 
 // ======= SINGLE PRODUCT PAGE (route: /product/:slug) =======
 // The API binds products by SLUG, so the route is /product/:slug.
 // Data flow: stores/catalog.js -> GET /products/{slug}?lang=...
-//   - the shared catalog list is loaded first (category name + related items)
-//   - this page always refetches the detail so variants/stock are fresh
+//   - only the detail (+ its per-color galleries) is fetched up front
+//   - the catalog list (category link + "You might also like") is requested
+//     lazily, when the related section scrolls into view
+//   - the detail is always refetched so variants/stock are fresh
 // Stock lives in product.variants[] (size + color), so the customer picks a
 // size AND a color, and the quantity is capped by that variant's `quantity`.
 const { t } = useI18n();
@@ -34,8 +37,8 @@ const error = ref(null);
 const notFound = ref(false);
 
 // ======= FETCH PRODUCT =======
-// `fetchProduct(slug)` awaits the shared catalog load, then calls the detail
-// endpoint. 404 -> dedicated "not found" block; other failures -> error+retry.
+// `fetchProduct(slug)` calls the detail endpoint only (no catalog list).
+// 404 -> dedicated "not found" block; other failures -> error+retry.
 const load = async () => {
   loading.value = true;
   error.value = null;
@@ -267,9 +270,71 @@ const addToCart = () => {
 };
 
 // ======= CATEGORY + RELATED =======
-const category = computed(() => (product.value?.category ? catalog.categoryBySlug(product.value.category) : null));
+// The product payload only carries `categoryName` (English, stable), so the
+// category object is matched by name: it appears as soon as /categories lands —
+// the page does not wait for it (the breadcrumb shows the plain name meanwhile).
+const category = computed(() => {
+  const value = product.value;
+  if (!value) return null;
+  return (
+    catalog.categories.find((entry) => entry.name === value.categoryName) ??
+    (value.category ? catalog.categoryBySlug(value.category) : null)
+  );
+});
 const categoryTitle = computed(() => category.value?.title || product.value?.categoryName || '');
+const categorySlug = computed(() => category.value?.slug || product.value?.category || '');
+
+// ---- Lazy "You might also like" ----
+// The grid needs the shared product list (GET /products), which the detail page
+// must NOT pay for up front. The request starts only when the section scrolls
+// into view (rootMargin gives it a head start), then reuses the same cached list
+// as Home/Shop. While the list is unknown the section shows card skeletons so
+// the layout does not jump; a failed/empty list simply hides the section.
+const relatedSection = ref(null);
+const relatedRequested = ref(false);
+
 const related = computed(() => (product.value ? catalog.relatedTo(product.value, 4) : []));
+const relatedLoading = computed(() => !catalog.error && !catalog.productsReady && !catalog.products.length);
+const showRelated = computed(() => relatedLoading.value || related.value.length > 0);
+
+let relatedObserver = null;
+
+const requestRelated = () => {
+  if (relatedRequested.value) return;
+  relatedRequested.value = true;
+  // Shared store + per-locale cache: no duplicate request if Home/Shop already
+  // fetched the list, and none at all if this section is never reached.
+  catalog.loadProducts();
+};
+
+onMounted(() => {
+  if (typeof IntersectionObserver === 'undefined') {
+    // Older browsers / SSR: no observer, load straight away.
+    requestRelated();
+    return;
+  }
+  relatedObserver = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      requestRelated();
+      relatedObserver?.disconnect();
+      relatedObserver = null;
+    },
+    { rootMargin: '300px 0px' },
+  );
+  if (relatedSection.value) relatedObserver.observe(relatedSection.value);
+});
+
+// The section only mounts once the product has loaded, so the observer has to
+// pick up the element when the template ref appears.
+watch(relatedSection, (element) => {
+  if (element && relatedObserver) relatedObserver.observe(element);
+});
+
+onBeforeUnmount(() => {
+  relatedObserver?.disconnect();
+  relatedObserver = null;
+});
 
 // Trust features are UI chrome -> translated via i18n (product.feature*).
 const features = [
@@ -341,7 +406,7 @@ const features = [
         <nav class="mb-6 text-sm text-ink-500" data-aos="fade-up">
           <RouterLink to="/" class="hover:text-primary-600">{{ $t('product.home') }}</RouterLink>
           <span class="mx-2 text-ink-300">/</span>
-          <RouterLink v-if="product.category" :to="`/category/${product.category}`" class="hover:text-primary-600">
+          <RouterLink v-if="categorySlug" :to="`/category/${categorySlug}`" class="hover:text-primary-600">
             {{ categoryTitle }}
           </RouterLink>
           <span v-else class="text-ink-400">{{ categoryTitle }}</span>
@@ -615,22 +680,34 @@ const features = [
         </div>
       </section>
 
-      <!-- ======= RELATED PRODUCTS =======
-           Same category, up to 4 items from the shared catalog store.
-           Cards navigate to /product/:slug. -->
-      <section v-if="related.length" class="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
-        <div class="mb-6 flex items-center justify-between" data-aos="fade-up">
+      <!-- ======= RELATED PRODUCTS (lazy) =======
+           Same category, up to 4 items from the shared catalog store. The store
+           is only asked for the product list when this section scrolls into view
+           (see `requestRelated`), so opening a product costs no catalog query.
+           Skeletons mirror the 4-card grid while the list is on its way.
+           No data-aos here: the section can mount after AOS has scanned. -->
+      <section v-if="showRelated" ref="relatedSection" class="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+        <div class="mb-6 flex items-center justify-between">
           <h2 class="text-xl font-bold text-ink-900">{{ $t('product.related') }}</h2>
           <RouterLink
-            v-if="product.category"
-            :to="`/category/${product.category}`"
+            v-if="categorySlug"
+            :to="`/category/${categorySlug}`"
             class="text-sm font-semibold text-primary-600 hover:text-primary-700"
           >
             {{ $t('product.viewAll') }}
           </RouterLink>
         </div>
 
-        <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4" data-aos="fade-up">
+        <div
+          v-if="relatedLoading"
+          class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
+          role="status"
+          aria-live="polite"
+        >
+          <span class="sr-only">{{ $t('loading.placeholder') }}</span>
+          <ProductCardSkeleton v-for="n in 4" :key="n" />
+        </div>
+        <div v-else class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <ProductCard v-for="item in related" :key="item.id" :product="item" />
         </div>
       </section>

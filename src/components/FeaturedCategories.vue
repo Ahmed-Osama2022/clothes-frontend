@@ -13,7 +13,8 @@ import CategoryTileSkeleton from './skeletons/CategoryTileSkeleton.vue';
 const router = useRouter();
 const catalog = useCatalogStore();
 
-const loading = computed(() => catalog.loading && !catalog.hasData);
+// Categories arrive on their own endpoint; skeleton until THIS locale's list is in.
+const loading = computed(() => !catalog.categoriesReady && !catalog.categories.length && !catalog.error);
 const categories = computed(() => catalog.categories);
 
 // Product count per tile: exact client-side count, falling back to the API count.
@@ -31,7 +32,9 @@ const openCategory = (slug) => router.push(`/category/${slug}`);
     <div class="mb-10 text-center">
       <SectionHeaderSkeleton v-if="loading" center class="mx-auto" />
       <template v-else>
-        <p class="text-sm font-semibold uppercase tracking-wide text-primary-500" data-aos="fade-up">{{ $t('featured.eyebrow') }}</p>
+        <p class="text-sm font-semibold uppercase tracking-wide text-primary-500" data-aos="fade-up">
+          {{ $t('featured.eyebrow') }}
+        </p>
         <h2 class="mt-2 text-3xl font-bold text-ink-900" data-aos="fade-up">{{ $t('featured.title') }}</h2>
       </template>
     </div>
@@ -60,16 +63,23 @@ const openCategory = (slug) => router.push(`/category/${slug}`);
           />
           <div class="absolute inset-0 bg-gradient-to-t from-ink-950/80 via-ink-950/20 to-transparent"></div>
           <div class="absolute inset-x-0 bottom-0 p-6">
-            <p class="inline-flex items-center rounded-full bg-primary-600/90 px-3 py-1 text-xs font-semibold text-white">
+            <p
+              class="inline-flex items-center rounded-full bg-primary-600/90 px-3 py-1 text-xs font-semibold text-white"
+            >
               {{ categoryEyebrow(category.slug) || $t('featured.eyebrow') }}
             </p>
             <h3 class="mt-3 text-2xl font-bold text-white">{{ category.title }}</h3>
-            <p class="mt-1 text-sm text-snow-100/80">{{ $t('featured.productCount', { count: countFor(category) }) }}</p>
+            <p class="mt-1 text-sm text-snow-100/80">
+              {{ $t('featured.productCount', { count: countFor(category) }) }}
+            </p>
             <span
               class="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-white transition duration-200 hover:text-primary-200"
             >
               {{ $t('featured.shopCollection') }}
-              <i class="pi pi-arrow-right rtl:rotate-180 transition duration-200 group-hover:translate-x-1 rtl:group-hover:-translate-x-1" aria-hidden="true"></i>
+              <i
+                class="pi pi-arrow-right rtl:rotate-180 transition duration-200 group-hover:translate-x-1 rtl:group-hover:-translate-x-1"
+                aria-hidden="true"
+              ></i>
             </span>
           </div>
         </article>

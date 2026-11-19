@@ -24,8 +24,8 @@ const page = ref(1);
 
 onMounted(() => catalog.load());
 
-const loading = computed(() => catalog.loading && !catalog.hasData);
-const failed = computed(() => Boolean(catalog.error) && !catalog.hasData);
+const loading = computed(() => !catalog.productsReady && !catalog.products.length && !catalog.error);
+const failed = computed(() => Boolean(catalog.error) && !catalog.products.length);
 
 const filters = computed(() => [
   { slug: 'all', label: t('shop.all') },

@@ -11,7 +11,9 @@ import ProductCardSkeleton from './skeletons/ProductCardSkeleton.vue';
 // already loaded/shared by HomeView + Navbar.
 const catalog = useCatalogStore();
 
-const loading = computed(() => catalog.loading && !catalog.hasData);
+// `productsReady` is false until THIS locale's product list has answered, so the
+// first paint skeletons instead of flashing an empty grid.
+const loading = computed(() => !catalog.productsReady && !catalog.products.length && !catalog.error);
 const bestSellers = computed(() => catalog.featuredProducts.slice(0, 4));
 </script>
 
@@ -25,7 +27,9 @@ const bestSellers = computed(() => catalog.featuredProducts.slice(0, 4));
         <SectionHeaderSkeleton v-if="loading" />
         <template v-else>
           <div>
-            <p class="text-sm font-semibold uppercase tracking-wide text-primary-500" data-aos="fade-up">{{ $t('bestSellers.eyebrow') }}</p>
+            <p class="text-sm font-semibold uppercase tracking-wide text-primary-500" data-aos="fade-up">
+              {{ $t('bestSellers.eyebrow') }}
+            </p>
             <h2 class="mt-2 text-3xl font-bold text-ink-900" data-aos="fade-up">{{ $t('bestSellers.title') }}</h2>
           </div>
           <RouterLink

@@ -15,8 +15,10 @@ const route = useRoute();
 const catalog = useCatalogStore();
 
 const slug = computed(() => route.params.slug);
-const loading = computed(() => catalog.loading && !catalog.hasData);
-const failed = computed(() => Boolean(catalog.error) && !catalog.hasData);
+const loading = computed(() => !catalog.productsReady && !catalog.products.length && !catalog.error);
+// The page needs BOTH lists (hero from /categories, grid from /products), so an
+// outage on either one shows the retry block instead of a misleading 404.
+const failed = computed(() => Boolean(catalog.error) && (!catalog.products.length || !catalog.categories.length));
 
 onMounted(() => catalog.load());
 
@@ -53,7 +55,9 @@ const items = computed(() => catalog.productsByCategory(slug.value));
         <div class="absolute inset-0 bg-ink-950/50"></div>
         <div class="absolute inset-0 flex items-center">
           <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8" data-aos="fade-up">
-            <p class="inline-flex items-center rounded-full bg-primary-600/90 px-4 py-1.5 text-sm font-semibold text-white">
+            <p
+              class="inline-flex items-center rounded-full bg-primary-600/90 px-4 py-1.5 text-sm font-semibold text-white"
+            >
               {{ $t('featured.eyebrow') }}
             </p>
             <h1 class="mt-4 text-4xl font-bold text-white sm:text-5xl">{{ category.title }}</h1>

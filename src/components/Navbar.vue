@@ -34,14 +34,16 @@ const mobileLinks = [
 
 // ======= DYNAMIC CATEGORY LINKS (hamburger menu) =======
 // Categories come from the shared catalog store (GET /categories?lang=...).
-// The store is cached per locale and shared with Home/Shop, so this costs one
-// request for the whole app. Re-fetched when the language changes.
+// The menu needs categories ONLY, so this asks for that one endpoint instead of
+// the whole catalog — the product list is left to the views that render it
+// (Home/Shop/Category, and the product page's lazy related grid).
 const categories = computed(() => catalog.categories);
-const isCategoriesLoading = computed(() => catalog.loading && !catalog.hasData);
+const isCategoriesLoading = computed(() => catalog.categoriesLoading && !catalog.categories.length);
 
-onMounted(() => catalog.load());
+onMounted(() => catalog.loadCategories());
 
-// Re-fetch when the locale changes: titles/descriptions are localized by the API.
+// Re-fetch when the locale changes. A language switch must refresh products too
+// (titles/colors are localized by the API), so this one uses the full load.
 watch(
   () => localeStore.locale,
   () => catalog.load({ force: true }),
