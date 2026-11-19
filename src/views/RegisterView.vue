@@ -62,7 +62,7 @@ const jsErrors = computed(() => {
   if (!confirm.value) errors.confirm = t('auth.confirmRequired');
   else if (confirm.value !== password.value) errors.confirm = t('auth.confirmMismatch');
 
-  if (!terms.value) errors.terms = t('auth.termsRequired');
+  // if (!terms.value) errors.terms = t('auth.termsRequired');
 
   return errors;
 });
@@ -208,7 +208,7 @@ const handleSubmit = async () => {
           />
 
           <!-- ======= TERMS (client-side only) ======= -->
-          <div>
+          <!-- <div>
             <label class="flex cursor-pointer items-start gap-2 text-sm text-ink-500">
               <input
                 v-model="terms"
@@ -231,7 +231,7 @@ const handleSubmit = async () => {
               <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
               {{ jsErrors.terms }}
             </p>
-          </div>
+          </div> -->
 
           <button
             type="submit"
