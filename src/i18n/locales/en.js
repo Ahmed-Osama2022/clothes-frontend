@@ -213,7 +213,7 @@ export default {
   // the confirmation values come from POST /orders (src/api/orders.js).
   checkout: {
     title: 'Checkout',
-    subtitle: 'Review your order and confirm your delivery details.',
+    subtitle: 'Review your order, choose a delivery zone and confirm.',
     backToShop: 'Continue shopping',
     yourItems: 'Your items',
     itemsCount: 'Items ({count})',
@@ -238,6 +238,16 @@ export default {
     city: 'City',
     cityPlaceholder: 'Cairo',
     cityRequired: 'City is required',
+    // Delivery zone (GET /shipping-zones): the API computes the fee from the
+    // chosen id + the goods subtotal, so only the id is sent at checkout.
+    deliveryTitle: 'Delivery zone',
+    deliveryHint:
+      'Choose the zone we should deliver to. The charge is confirmed by the shop when the order is placed.',
+    zoneRequired: 'Choose a delivery zone',
+    zoneUnavailable: 'Delivery options could not be loaded. Check your connection and try again.',
+    noZones: 'No delivery zone is available right now.',
+    freeOver: 'Free delivery over {amount}',
+    chooseZone: 'Choose a zone',
     // Payment (cash on delivery — the API has no card gateway yet)
     paymentTitle: 'Payment',
     cashOnDelivery: 'Cash on delivery',
@@ -246,8 +256,10 @@ export default {
     summaryTitle: 'Order summary',
     subtotal: 'Subtotal',
     shipping: 'Shipping',
+    discount: 'Discount',
     free: 'Free',
     total: 'Total',
+    summaryNote: 'Prices and delivery are recalculated by the shop when you place the order.',
     placeOrder: 'Place order',
     placingOrder: 'Placing your order…',
     secureNote: 'Your details are used for this order only.',
@@ -258,13 +270,14 @@ export default {
     signInTitle: 'Sign in to check out',
     signInHint: 'Orders are linked to a customer account. Your cart is saved.',
     signInCta: 'Sign in',
-    // Confirmation
+    // Confirmation (values come from the 201 OrderResource)
     successTitle: 'Order placed',
     successHint: 'Thank you! We received your order and will contact you at {email}.',
-    successToast: 'Order #{id} placed successfully',
+    successToast: 'Order {number} placed successfully',
     orderNumber: 'Order number',
     orderStatus: 'Status',
     deliveryTo: 'Delivering to',
+    sku: 'SKU',
     placedOn: 'Placed on {date}',
     // Errors
     fixFields: 'Please fix the highlighted fields',
