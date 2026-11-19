@@ -87,12 +87,19 @@ api.interceptors.response.use(
       if (!isAuthPage) {
         localStorage.removeItem('auth_token');
         localStorage.removeItem('auth_user');
-        // Dynamic import avoids a static router <-> api cycle (client -> router ->
+        // Dynamic imports avoid a static router <-> api cycle (client -> router ->
         // views -> stores -> api -> client). The router is always ready by the
         // time a 401 can happen.
         if (typeof window !== 'undefined') {
-          import('../router')
-            .then(({ default: router }) => router.push({ name: 'login' }))
+          // Clear the in-memory session FIRST: the router guard turns an
+          // authenticated visitor away from /login, so the Pinia store has to be
+          // empty before the redirect or the login page would bounce home.
+          import('../stores/auth')
+            .then(async ({ useAuthStore }) => {
+              useAuthStore().clearSession();
+              const { default: router } = await import('../router');
+              router.push({ name: 'login' });
+            })
             .catch(() => {
               window.location.assign('/login');
             });
