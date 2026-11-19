@@ -1,11 +1,12 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useCartStore } from '../stores/cart';
 import { useToastStore } from '../stores/toast';
 import { useLocaleStore } from '../stores/locale';
 import { useCatalogStore } from '../stores/catalog';
+import { useAuthStore } from '../stores/auth';
 import { categoryEyebrow } from '../data/site';
 import { useMoney } from '../utils/money';
 import LocaleSwitcher from './LocaleSwitcher.vue';
@@ -15,12 +16,25 @@ const { t } = useI18n();
 const isOpen = ref(false);
 const isCartOpen = ref(false);
 const route = useRoute();
+const router = useRouter();
 const cart = useCartStore();
 const toast = useToastStore();
 const localeStore = useLocaleStore();
 const catalog = useCatalogStore();
+const auth = useAuthStore();
 // Currency label comes from the locale files (`currency.amount`).
 const { money } = useMoney();
+
+// ======= AUTH STATE (Login/Register ↔ signed in) =======
+// Reads src/stores/auth.js, so the header updates the moment a submit succeeds
+// on /login or /register. Logout hits POST /auth/logout (revokes this device's
+// token) and clears the local session even if that call fails.
+const handleLogout = async () => {
+  await auth.logout();
+  toast.info(t('nav.loggedOut'));
+  isOpen.value = false;
+  if (['/login', '/register'].includes(route.path)) router.push('/');
+};
 
 // ======= MOBILE MENU LINKS =======
 // Static links for the hamburger menu on small screens. Category links are NOT
@@ -169,23 +183,45 @@ const checkout = () => {
             <LocaleSwitcher />
 
             <!-- ======= CTA BUTTONS (Login / Register) =======
-                 Routes /login and /register exist now (src/views/). -->
-            <div class="hidden sm:flex sm:gap-2 md:flex">
-              <RouterLink
-                to="/login"
-                class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition duration-200 hover:bg-primary-700 active:scale-90"
-              >
-                <i class="pi pi-sign-in" aria-hidden="true"></i>
-                {{ t('nav.login') }}
-              </RouterLink>
+                 Signed out: /login + /register. Signed in: the customer's first
+                 name + a logout button (POST /auth/logout). -->
+            <div class="hidden items-center gap-2 sm:flex">
+              <template v-if="auth.isAuthenticated">
+                <span
+                  class="inline-flex max-w-40 items-center gap-2 rounded-md bg-ink-100 px-3 py-2.5 text-sm font-medium text-ink-700"
+                  :title="`${t('nav.signedInAs')} ${auth.userName}`"
+                >
+                  <i class="pi pi-user text-xs" aria-hidden="true"></i>
+                  <span class="truncate">{{ auth.firstName }}</span>
+                </span>
+                <button
+                  type="button"
+                  :aria-label="t('nav.logout')"
+                  class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition duration-200 hover:bg-primary-700 active:scale-90"
+                  @click="handleLogout"
+                >
+                  <i class="pi pi-sign-out text-xs" aria-hidden="true"></i>
+                  <span class="hidden lg:inline">{{ t('nav.logout') }}</span>
+                </button>
+              </template>
 
-              <RouterLink
-                to="/register"
-                class="hidden inline-flex items-center gap-2 rounded-md bg-ink-100 px-4 py-2.5 text-sm font-medium text-primary-600 transition duration-200 hover:bg-ink-200 active:scale-90 sm:inline-flex"
-              >
-                <i class="pi pi-user-plus" aria-hidden="true"></i>
-                {{ t('nav.register') }}
-              </RouterLink>
+              <template v-else>
+                <RouterLink
+                  to="/login"
+                  class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition duration-200 hover:bg-primary-700 active:scale-90"
+                >
+                  <i class="pi pi-sign-in" aria-hidden="true"></i>
+                  {{ t('nav.login') }}
+                </RouterLink>
+
+                <RouterLink
+                  to="/register"
+                  class="inline-flex items-center gap-2 rounded-md bg-ink-100 px-4 py-2.5 text-sm font-medium text-primary-600 transition duration-200 hover:bg-ink-200 active:scale-90"
+                >
+                  <i class="pi pi-user-plus" aria-hidden="true"></i>
+                  {{ t('nav.register') }}
+                </RouterLink>
+              </template>
             </div>
 
             <!-- ======= CART BUTTON + BADGE =======
@@ -421,20 +457,37 @@ const checkout = () => {
           </div>
 
           <div class="mt-3 flex gap-3 border-t border-ink-100 pt-4">
-            <RouterLink
-              to="/login"
-              class="flex-1 rounded-md bg-primary-600 px-4 py-2.5 text-center text-sm font-medium text-white shadow-sm transition duration-200 hover:bg-primary-700 active:scale-90"
-              @click="isOpen = false"
-            >
-              {{ t('nav.login') }}
-            </RouterLink>
-            <RouterLink
-              to="/register"
-              class="flex-1 rounded-md bg-ink-100 px-4 py-2.5 text-center text-sm font-medium text-primary-600 transition duration-200 hover:bg-ink-200 active:scale-90"
-              @click="isOpen = false"
-            >
-              {{ t('nav.register') }}
-            </RouterLink>
+            <template v-if="auth.isAuthenticated">
+              <p
+                class="flex flex-1 items-center gap-2 rounded-md bg-ink-100 px-4 py-2.5 text-sm font-medium text-ink-700"
+              >
+                <i class="pi pi-user text-xs" aria-hidden="true"></i>
+                <span class="truncate">{{ auth.userName }}</span>
+              </p>
+              <button
+                type="button"
+                class="flex-1 rounded-md bg-primary-600 px-4 py-2.5 text-center text-sm font-medium text-white shadow-sm transition duration-200 hover:bg-primary-700 active:scale-90"
+                @click="handleLogout"
+              >
+                {{ t('nav.logout') }}
+              </button>
+            </template>
+            <template v-else>
+              <RouterLink
+                to="/login"
+                class="flex-1 rounded-md bg-primary-600 px-4 py-2.5 text-center text-sm font-medium text-white shadow-sm transition duration-200 hover:bg-primary-700 active:scale-90"
+                @click="isOpen = false"
+              >
+                {{ t('nav.login') }}
+              </RouterLink>
+              <RouterLink
+                to="/register"
+                class="flex-1 rounded-md bg-ink-100 px-4 py-2.5 text-center text-sm font-medium text-primary-600 transition duration-200 hover:bg-ink-200 active:scale-90"
+                @click="isOpen = false"
+              >
+                {{ t('nav.register') }}
+              </RouterLink>
+            </template>
           </div>
         </div>
       </div>

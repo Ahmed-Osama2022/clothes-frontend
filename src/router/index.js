@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import NProgress from 'nprogress';
+import { useAuthStore } from '../stores/auth';
 import HomeView from '../views/HomeView.vue';
 import NotFoundView from '../views/NotFoundView.vue';
 
@@ -64,8 +65,14 @@ const router = createRouter({
 });
 
 // Start the bar on every navigation beginning; finish it once resolved/aborted.
-router.beforeEach(() => {
+// Also keeps signed-in shoppers out of the two auth pages: once a token is
+// stored, /login and /register are irrelevant (the navbar shows the account
+// greeting + logout instead), so a direct visit goes home.
+router.beforeEach((to) => {
   NProgress.start();
+  if (['login', 'register'].includes(to.name) && useAuthStore().isAuthenticated) {
+    return { name: 'home', replace: true };
+  }
 });
 
 router.afterEach(() => {

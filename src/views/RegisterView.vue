@@ -4,11 +4,19 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useToastStore } from '../stores/toast';
+import { collectAuthErrors } from '../utils/authErrors';
+import AuthField from '../components/AuthField.vue';
 
 // ======= REGISTER PAGE (route: /register) =======
-// Realtime validation (errors as you type) + toasts for success/error.
-// Register calls src/api/auth.js (axios client prepared for Laravel + Sanctum).
-// All labels/errors are UI chrome -> translated via i18n (auth.* keys).
+// Mirrors the backend rules (POST /auth/register, app/Http/Requests/RegisterRequest):
+//   name      required, max 255
+//   email     required, valid, max 255, unique
+//   password  required, min 8 (Password::defaults()), + password_confirmation
+// The JS rules run live while typing; backend messages appear only after submit
+// and, for 422, directly under the field Laravel reported (e.g. "An account with
+// this email already exists."). Editing that field clears the message.
+// Success is a 201 with a token — the backend signs the account in, so this
+// redirects home instead of asking for the credentials again.
 const { t } = useI18n();
 const router = useRouter();
 const auth = useAuthStore();
@@ -18,9 +26,8 @@ const fullName = ref('');
 const email = ref('');
 const password = ref('');
 const confirm = ref('');
+// Client-only gate (the API has no terms endpoint) — still enforced before POST.
 const terms = ref(false);
-const showPassword = ref(false);
-const showConfirm = ref(false);
 const submitting = ref(false);
 const touched = reactive({
   fullName: false,
@@ -29,41 +36,61 @@ const touched = reactive({
   confirm: false,
   terms: false,
 });
+const serverErrors = reactive({
+  name: '',
+  email: '',
+  password: '',
+  password_confirmation: '',
+});
+const formError = ref('');
 
 const isEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
-const nameError = computed(() => {
-  if (!fullName.value) return t('auth.nameRequired');
-  return fullName.value.trim().length < 2 ? t('auth.nameMin') : '';
-});
-const emailError = computed(() => {
-  if (!email.value) return t('auth.emailRequired');
-  return isEmail(email.value) ? '' : t('auth.emailInvalid');
-});
-const passwordError = computed(() => {
-  if (!password.value) return t('auth.passwordRequired');
-  if (password.value.length < 8) return t('auth.passwordMin8');
-  if (!/[a-zA-Z]/.test(password.value) || !/\d/.test(password.value)) return t('auth.passwordMix');
-  return '';
-});
-const confirmError = computed(() => {
-  if (!confirm.value) return t('auth.confirmRequired');
-  return confirm.value === password.value ? '' : t('auth.confirmMismatch');
-});
-const termsError = computed(() => (terms.value ? '' : t('auth.termsRequired')));
+const jsErrors = computed(() => {
+  const errors = { fullName: '', email: '', password: '', confirm: '', terms: '' };
 
-const hasErrors = computed(() =>
-  Boolean(nameError.value || emailError.value || passwordError.value || confirmError.value || termsError.value)
-);
+  if (!fullName.value) errors.fullName = t('auth.nameRequired');
+  else if (fullName.value.trim().length < 2) errors.fullName = t('auth.nameMin');
 
-const showError = (field, errorText) => touched[field] && errorText;
+  if (!email.value) errors.email = t('auth.emailRequired');
+  else if (!isEmail(email.value)) errors.email = t('auth.emailInvalid');
+
+  // Must match Laravel's Password::defaults() = min(8); no composition rule.
+  if (!password.value) errors.password = t('auth.passwordRequired');
+  else if (password.value.length < 8) errors.password = t('auth.passwordMin8');
+
+  if (!confirm.value) errors.confirm = t('auth.confirmRequired');
+  else if (confirm.value !== password.value) errors.confirm = t('auth.confirmMismatch');
+
+  if (!terms.value) errors.terms = t('auth.termsRequired');
+
+  return errors;
+});
+
+const hasErrors = computed(() => Object.values(jsErrors.value).some(Boolean));
+
+// Local field name -> Laravel field name (only `confirm` differs).
+const remoteFields = { fullName: 'name', email: 'email', password: 'password', confirm: 'password_confirmation' };
+
+const errorFor = (field) => serverErrors[remoteFields[field]] || (touched[field] ? jsErrors.value[field] : '');
+
+const clearServerError = (field) => {
+  if (serverErrors[remoteFields[field]]) serverErrors[remoteFields[field]] = '';
+  if (formError.value) formError.value = '';
+};
+
+// Terms are client-only, so accepting them just reveals their state and clears
+// any form-level backend message from the previous attempt.
+const onTermsChange = () => {
+  touched.terms = true;
+  if (formError.value) formError.value = '';
+};
 
 const handleSubmit = async () => {
-  touched.fullName = true;
-  touched.email = true;
-  touched.password = true;
-  touched.confirm = true;
-  touched.terms = true;
+  Object.keys(touched).forEach((field) => {
+    touched[field] = true;
+  });
+  formError.value = '';
   if (hasErrors.value) {
     toast.error(t('auth.fixFields'));
     return;
@@ -71,17 +98,22 @@ const handleSubmit = async () => {
 
   submitting.value = true;
   try {
-    // TODO(api): the MVP backend has no /auth/register yet, so this rejects with
-    // a 404 and the UI shows `auth.notAvailable` instead of a raw network error.
     await auth.register({
       name: fullName.value.trim(),
-      email: email.value,
+      email: email.value.trim(),
       password: password.value,
+      // Laravel's `confirmed` rule compares these two fields.
+      password_confirmation: confirm.value,
     });
     toast.success(t('auth.welcomeAboard'));
-    router.push('/login');
+    router.push('/');
   } catch (error) {
-    toast.error(error.status === 404 ? t('auth.notAvailable') : error.message || t('auth.registrationFailed'));
+    const { fieldErrors, message } = collectAuthErrors(error, {
+      fields: ['name', 'email', 'password', 'password_confirmation'],
+      t,
+    });
+    Object.assign(serverErrors, fieldErrors);
+    formError.value = message;
   } finally {
     submitting.value = false;
   }
@@ -89,7 +121,9 @@ const handleSubmit = async () => {
 </script>
 
 <template>
-  <!-- ======= REGISTRATION FORM ======= -->
+  <!-- ======= REGISTRATION FORM =======
+       Route: /register (link back to /login at the bottom). Fields are rendered
+       by the shared src/components/AuthField.vue so both auth pages stay in sync. -->
   <main class="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-snow-100 px-4 py-12">
     <div class="w-full max-w-md" data-aos="fade-up">
       <div class="rounded-2xl bg-white p-8 shadow-sm">
@@ -103,140 +137,99 @@ const handleSubmit = async () => {
           </div>
         </div>
 
-        <!-- ======= COMING SOON NOTICE =======
-             Accounts are not live yet (TODO(api): POST /auth/register). The form
-             stays visible so the design is reviewable, but the user is told up
-             front instead of after submitting. Remove with `auth.registerComingSoon`. -->
+        <!-- ======= FORM-LEVEL BACKEND ERROR =======
+             Shown only after a submit (throttle 429, offline, server error, or a
+             validation message that has no matching input). -->
         <p
-          role="status"
-          class="mt-6 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800"
+          v-if="formError"
+          role="alert"
+          class="mt-6 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
         >
-          <i class="pi pi-info-circle mt-0.5 text-sm" aria-hidden="true"></i>
-          <span>{{ $t('auth.registerComingSoon') }}</span>
+          <i class="pi pi-exclamation-triangle mt-0.5 text-sm" aria-hidden="true"></i>
+          <span>{{ formError }}</span>
         </p>
 
         <form class="mt-6 space-y-5" novalidate @submit.prevent="handleSubmit">
           <!-- ======= FULL NAME ======= -->
-          <div>
-            <label for="reg-name" class="mb-1.5 block text-sm font-medium text-ink-700">{{ $t('auth.fullName') }}</label>
-            <div class="relative">
-              <i class="pi pi-user absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-400" aria-hidden="true"></i>
-              <input
-                id="reg-name"
-                v-model="fullName"
-                type="text"
-                autocomplete="name"
-                :placeholder="$t('auth.namePlaceholder')"
-                class="w-full rounded-lg border bg-white py-2.5 pl-10 pr-4 text-sm text-ink-900 outline-none transition focus:border-primary-400"
-                :class="showError('fullName', nameError) ? 'border-rose-400 focus:border-rose-400' : 'border-ink-200'"
-                @blur="touched.fullName = true"
-              />
-            </div>
-            <p v-if="showError('fullName', nameError)" class="mt-1.5 flex items-center gap-1 text-sm text-rose-600">
-              <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
-              {{ nameError }}
-            </p>
-          </div>
+          <AuthField
+            id="reg-name"
+            v-model="fullName"
+            :label="$t('auth.fullName')"
+            icon="user"
+            type="text"
+            autocomplete="name"
+            :placeholder="$t('auth.namePlaceholder')"
+            :error="errorFor('fullName')"
+            autofocus
+            @input="clearServerError('fullName')"
+            @blur="touched.fullName = true"
+          />
 
           <!-- ======= EMAIL ======= -->
-          <div>
-            <label for="reg-email" class="mb-1.5 block text-sm font-medium text-ink-700">{{ $t('auth.email') }}</label>
-            <div class="relative">
-              <i class="pi pi-envelope absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-400" aria-hidden="true"></i>
-              <input
-                id="reg-email"
-                v-model="email"
-                type="email"
-                autocomplete="email"
-                :placeholder="$t('auth.emailPlaceholder')"
-                class="w-full rounded-lg border bg-white py-2.5 pl-10 pr-4 text-sm text-ink-900 outline-none transition focus:border-primary-400"
-                :class="showError('email', emailError) ? 'border-rose-400 focus:border-rose-400' : 'border-ink-200'"
-                @blur="touched.email = true"
-              />
-            </div>
-            <p v-if="showError('email', emailError)" class="mt-1.5 flex items-center gap-1 text-sm text-rose-600">
-              <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
-              {{ emailError }}
-            </p>
-          </div>
+          <AuthField
+            id="reg-email"
+            v-model="email"
+            :label="$t('auth.email')"
+            icon="envelope"
+            type="email"
+            autocomplete="email"
+            :placeholder="$t('auth.emailPlaceholder')"
+            :error="errorFor('email')"
+            @input="clearServerError('email')"
+            @blur="touched.email = true"
+          />
 
-          <!-- ======= PASSWORD ======= -->
-          <div>
-            <label for="reg-password" class="mb-1.5 block text-sm font-medium text-ink-700">{{ $t('auth.password') }}</label>
-            <div class="relative">
-              <i class="pi pi-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-400" aria-hidden="true"></i>
-              <input
-                id="reg-password"
-                v-model="password"
-                :type="showPassword ? 'text' : 'password'"
-                autocomplete="new-password"
-                :placeholder="$t('auth.passwordPlaceholder')"
-                class="w-full rounded-lg border bg-white py-2.5 pl-10 pr-11 text-sm text-ink-900 outline-none transition focus:border-primary-400"
-                :class="showError('password', passwordError) ? 'border-rose-400 focus:border-rose-400' : 'border-ink-200'"
-                @input="touched.password = true"
-              />
-              <button
-                type="button"
-                :aria-label="showPassword ? $t('auth.hidePassword') : $t('auth.showPassword')"
-                class="absolute right-3 top-1/2 -translate-y-1/2 text-ink-400 transition duration-200 hover:text-ink-600 active:scale-90"
-                @click="showPassword = !showPassword"
-              >
-                <i class="pi text-sm" :class="showPassword ? 'pi-eye-slash' : 'pi-eye'" aria-hidden="true"></i>
-              </button>
-            </div>
-            <p v-if="showError('password', passwordError)" class="mt-1.5 flex items-center gap-1 text-sm text-rose-600">
-              <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
-              {{ passwordError }}
-            </p>
-          </div>
+          <!-- ======= PASSWORD (min 8, per Password::defaults()) ======= -->
+          <AuthField
+            id="reg-password"
+            v-model="password"
+            :label="$t('auth.password')"
+            icon="lock"
+            type="password"
+            autocomplete="new-password"
+            :placeholder="$t('auth.passwordPlaceholder')"
+            :error="errorFor('password')"
+            @input="clearServerError('password')"
+            @blur="touched.password = true"
+          />
 
-          <!-- ======= CONFIRM PASSWORD ======= -->
-          <div>
-            <label for="reg-confirm" class="mb-1.5 block text-sm font-medium text-ink-700">{{ $t('auth.confirmPassword') }}</label>
-            <div class="relative">
-              <i class="pi pi-check-circle absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-400" aria-hidden="true"></i>
-              <input
-                id="reg-confirm"
-                v-model="confirm"
-                :type="showConfirm ? 'text' : 'password'"
-                autocomplete="new-password"
-                :placeholder="$t('auth.repeatPassword')"
-                class="w-full rounded-lg border bg-white py-2.5 pl-10 pr-11 text-sm text-ink-900 outline-none transition focus:border-primary-400"
-                :class="showError('confirm', confirmError) ? 'border-rose-400 focus:border-rose-400' : 'border-ink-200'"
-                @input="touched.confirm = true"
-              />
-              <button
-                type="button"
-                :aria-label="showConfirm ? $t('auth.hidePassword') : $t('auth.showPassword')"
-                class="absolute right-3 top-1/2 -translate-y-1/2 text-ink-400 transition duration-200 hover:text-ink-600 active:scale-90"
-                @click="showConfirm = !showConfirm"
-              >
-                <i class="pi text-sm" :class="showConfirm ? 'pi-eye-slash' : 'pi-eye'" aria-hidden="true"></i>
-              </button>
-            </div>
-            <p v-if="showError('confirm', confirmError)" class="mt-1.5 flex items-center gap-1 text-sm text-rose-600">
-              <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
-              {{ confirmError }}
-            </p>
-          </div>
+          <!-- ======= CONFIRM PASSWORD (sent as `password_confirmation`) ======= -->
+          <AuthField
+            id="reg-confirm"
+            v-model="confirm"
+            :label="$t('auth.confirmPassword')"
+            icon="check-circle"
+            type="password"
+            autocomplete="new-password"
+            :placeholder="$t('auth.repeatPassword')"
+            :error="errorFor('confirm')"
+            @input="clearServerError('confirm')"
+            @blur="touched.confirm = true"
+          />
 
-          <!-- ======= TERMS ======= -->
+          <!-- ======= TERMS (client-side only) ======= -->
           <div>
             <label class="flex cursor-pointer items-start gap-2 text-sm text-ink-500">
               <input
                 v-model="terms"
                 type="checkbox"
                 class="mt-0.5 h-4 w-4 rounded border-ink-300 accent-primary-600"
-                @change="touched.terms = true"
+                @change="onTermsChange"
               />
               <span>
                 {{ $t('auth.agreeTerms') }}
-                <a href="#" class="font-medium text-primary-600 hover:text-primary-700">{{ $t('auth.termsOfService') }}</a>
+                <a href="#" class="font-medium text-primary-600 hover:text-primary-700">
+                  {{ $t('auth.termsOfService') }}
+                </a>
               </span>
             </label>
-            <p v-if="showError('terms', termsError)" class="mt-1.5 flex items-center gap-1 text-sm text-rose-600">
+            <p
+              v-if="touched.terms && jsErrors.terms"
+              class="mt-1.5 flex items-center gap-1 text-sm text-rose-600"
+              role="alert"
+            >
               <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
-              {{ termsError }}
+              {{ jsErrors.terms }}
             </p>
           </div>
 
@@ -252,7 +245,9 @@ const handleSubmit = async () => {
 
         <p class="mt-6 text-center text-sm text-ink-500">
           {{ $t('auth.hasAccount') }}
-          <RouterLink to="/login" class="font-semibold text-primary-600 hover:text-primary-700">{{ $t('auth.signInLink') }}</RouterLink>
+          <RouterLink to="/login" class="font-semibold text-primary-600 hover:text-primary-700">
+            {{ $t('auth.signInLink') }}
+          </RouterLink>
         </p>
       </div>
     </div>

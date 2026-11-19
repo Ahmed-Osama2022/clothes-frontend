@@ -57,6 +57,10 @@ export default {
     resolveUnavailable: 'أزل المنتج غير المتاح قبل إتمام الشراء',
     clearCart: 'إفراغ السلة',
     clearCartConfirm: 'اضغط مرة أخرى للإفراغ',
+    // ======= AUTH STATE (src/stores/auth.js) =======
+    signedInAs: 'مسجّل الدخول باسم',
+    logout: 'تسجيل الخروج',
+    loggedOut: 'تم تسجيل خروجك.',
   },
   announcement: {
     freeShipping: 'شحن مجاني للطلبات فوق 50 جنيه مصري',
@@ -170,7 +174,6 @@ export default {
     emailRequired: 'البريد الإلكتروني مطلوب',
     emailInvalid: 'أدخل بريدًا إلكترونيًا صحيحًا',
     passwordRequired: 'كلمة المرور مطلوبة',
-    passwordMin: 'يجب أن تكون كلمة المرور 6 أحرف على الأقل',
     showPassword: 'إظهار كلمة المرور',
     hidePassword: 'إخفاء كلمة المرور',
     signIn: 'تسجيل الدخول',
@@ -190,7 +193,6 @@ export default {
     nameRequired: 'الاسم الكامل مطلوب',
     nameMin: 'يجب أن يكون الاسم حرفين على الأقل',
     passwordMin8: 'يجب أن تكون كلمة المرور 8 أحرف على الأقل',
-    passwordMix: 'استخدم حرفًا ورقمًا واحدًا على الأقل',
     confirmRequired: 'تأكيد كلمة المرور مطلوب',
     confirmMismatch: 'كلمتا المرور غير متطابقتين',
     termsRequired: 'يجب أن توافق على الشروط',
@@ -199,16 +201,10 @@ export default {
     creatingAccount: 'جارٍ إنشاء الحساب…',
     hasAccount: 'لديك حساب بالفعل؟',
     signInLink: 'سجّل الدخول',
-    welcomeAboard: 'تم إنشاء الحساب. أهلًا بك!',
+    welcomeAboard: 'تم إنشاء الحساب — وتم تسجيل دخولك.',
     registrationFailed: 'فشل التسجيل',
-    // Shown while the backend has no /auth/* routes (kept per AGENTS.md).
-    // TODO(api): delete once /auth/login + /auth/register exist.
-    notAvailable: 'الحسابات غير متاحة بعد. يرجى المحاولة لاحقًا.',
-    // ======= "COMING SOON" PAGE NOTICES =======
-    // Banner at the top of each auth form while the auth API is missing.
-    // TODO(api): remove with the banners once /auth/login + /auth/register ship.
-    loginComingSoon: 'صفحة تسجيل الدخول قادمة قريبًا.',
-    registerComingSoon: 'صفحة إنشاء الحساب قادمة قريبًا.',
+    // 429 من POST /auth/login|register (6 محاولات في الدقيقة لكل IP).
+    tooManyAttempts: 'محاولات كثيرة جدًا. يرجى المحاولة بعد {seconds} ثانية.',
   },
   notFound: {
     title: 'الصفحة غير موجودة',

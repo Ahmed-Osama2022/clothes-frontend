@@ -80,17 +80,23 @@ api.interceptors.response.use(
       ['/login', '/register'].some((path) => window.location.pathname.startsWith(path));
 
     if (status === 401) {
-      localStorage.removeItem('auth_token');
-      localStorage.removeItem('auth_user');
-      // Dynamic import avoids a static router <-> api cycle (client -> router ->
-      // views -> stores -> api -> client). The router is always ready by the
-      // time a 401 can happen.
-      if (!isAuthPage && typeof window !== 'undefined') {
-        import('../router')
-          .then(({ default: router }) => router.push({ name: 'login' }))
-          .catch(() => {
-            window.location.assign('/login');
-          });
+      // On the auth pages a 401 is a normal "wrong credentials" answer to a
+      // submit — keep the form (and any existing session) untouched. Anywhere
+      // else it means the stored token was revoked/expired: drop it and ask to
+      // sign in again.
+      if (!isAuthPage) {
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('auth_user');
+        // Dynamic import avoids a static router <-> api cycle (client -> router ->
+        // views -> stores -> api -> client). The router is always ready by the
+        // time a 401 can happen.
+        if (typeof window !== 'undefined') {
+          import('../router')
+            .then(({ default: router }) => router.push({ name: 'login' }))
+            .catch(() => {
+              window.location.assign('/login');
+            });
+        }
       }
     }
 
@@ -120,6 +126,9 @@ api.interceptors.response.use(
     normalized.code = code;
     normalized.status = status;
     normalized.errors = body?.errors; // 422 field validation messages
+    // 429 (throttle) carries Retry-After in seconds — the auth views use it to
+    // say how long to wait.
+    normalized.retryAfter = Number(error.response?.headers?.['retry-after']) || null;
     return Promise.reject(normalized);
   },
 );

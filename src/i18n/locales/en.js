@@ -57,6 +57,11 @@ export default {
     resolveUnavailable: 'Remove the unavailable item before checking out',
     clearCart: 'Empty cart',
     clearCartConfirm: 'Click again to empty',
+    // ======= AUTH STATE (src/stores/auth.js) =======
+    // Shown instead of Login/Register once a token is stored.
+    signedInAs: 'Signed in as',
+    logout: 'Log out',
+    loggedOut: 'You have been signed out.',
   },
   announcement: {
     freeShipping: 'Free shipping on orders over 50 L.E',
@@ -170,7 +175,6 @@ export default {
     emailRequired: 'Email is required',
     emailInvalid: 'Enter a valid email address',
     passwordRequired: 'Password is required',
-    passwordMin: 'Password must be at least 6 characters',
     showPassword: 'Show password',
     hidePassword: 'Hide password',
     signIn: 'Sign in',
@@ -190,7 +194,6 @@ export default {
     nameRequired: 'Full name is required',
     nameMin: 'Name must be at least 2 characters',
     passwordMin8: 'Password must be at least 8 characters',
-    passwordMix: 'Use at least one letter and one number',
     confirmRequired: 'Confirm your password',
     confirmMismatch: 'Passwords do not match',
     termsRequired: 'You must accept the terms',
@@ -199,16 +202,12 @@ export default {
     creatingAccount: 'Creating account…',
     hasAccount: 'Already have an account?',
     signInLink: 'Sign in',
-    welcomeAboard: 'Account created. Welcome aboard!',
+    welcomeAboard: 'Account created — you are signed in.',
     registrationFailed: 'Registration failed',
-    // Shown while the backend has no /auth/* routes (kept per AGENTS.md).
-    // TODO(api): delete once /auth/login + /auth/register exist.
-    notAvailable: 'Accounts are not available yet. Please check back soon.',
-    // ======= "COMING SOON" PAGE NOTICES =======
-    // Banner at the top of each auth form while the auth API is missing.
-    // TODO(api): remove with the banners once /auth/login + /auth/register ship.
-    loginComingSoon: 'Login page is coming soon.',
-    registerComingSoon: 'Register page is coming soon.',
+    // 429 from POST /auth/login|register (throttle: 6 per minute, per IP).
+    // The backend's own 429 text ("Too Many Attempts.") is not localized, so the
+    // app words this one; `seconds` comes from the Retry-After header.
+    tooManyAttempts: 'Too many attempts. Please try again in {seconds} seconds.',
   },
   notFound: {
     title: 'Page not found',
