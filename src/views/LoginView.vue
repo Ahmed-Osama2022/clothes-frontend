@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useToastStore } from '../stores/toast';
 import { collectAuthErrors } from '../utils/authErrors';
-import AuthField from '../components/AuthField.vue';
+import FormField from '../components/FormField.vue';
 
 // ======= LOGIN PAGE (route: /login) =======
 // TWO validations, on purpose:
@@ -108,7 +108,7 @@ const handleSubmit = async () => {
 
         <form class="mt-6 space-y-5" novalidate @submit.prevent="handleSubmit">
           <!-- ======= EMAIL ======= -->
-          <AuthField
+          <FormField
             id="login-email"
             v-model="email"
             :label="$t('auth.email')"
@@ -123,7 +123,7 @@ const handleSubmit = async () => {
           />
 
           <!-- ======= PASSWORD ======= -->
-          <AuthField
+          <FormField
             id="login-password"
             v-model="password"
             :label="$t('auth.password')"

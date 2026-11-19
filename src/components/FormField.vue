@@ -2,18 +2,19 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-// ======= AUTH FIELD (shared by Login + Register) =======
-// One labelled input with a leading icon, an optional password reveal toggle and
-// a message slot. Two kinds of message reach it, and the caller decides which:
+// ======= FORM FIELD (shared: Login, Register, Checkout) =======
+// One labelled input with an optional leading icon, an optional password reveal
+// toggle and a message slot. Two kinds of message reach it, and the caller
+// decides which:
 //   - `error` (JS validation while typing / after blur);
 //   - the same `error` prop seeded from a backend 422 response after submit.
-// Keeping the markup here means both auth pages stay identical.
+// Keeping the markup here means every form in the app stays identical.
 const props = defineProps({
   id: { type: String, required: true },
   modelValue: { type: String, default: '' },
   label: { type: String, required: true },
-  // PrimeIcons class without the `pi-` prefix, e.g. "envelope".
-  icon: { type: String, default: 'user' },
+  // PrimeIcons class without the `pi-` prefix, e.g. "envelope". Empty = no icon.
+  icon: { type: String, default: '' },
   type: { type: String, default: 'text' },
   autocomplete: { type: String, default: 'off' },
   placeholder: { type: String, default: '' },
@@ -26,8 +27,9 @@ const emit = defineEmits(['update:modelValue', 'input', 'blur']);
 const { t } = useI18n();
 
 const isPassword = computed(() => props.type === 'password');
+const hasIcon = computed(() => Boolean(props.icon));
 const revealed = ref(false);
-// Non-password inputs keep their native type (email/text) for mobile keyboards.
+// Non-password inputs keep their native type (email/tel/text) for mobile keyboards.
 const inputType = computed(() => (isPassword.value ? (revealed.value ? 'text' : 'password') : props.type));
 
 // v-model through a wrapper: the parent also needs the raw event to clear a
@@ -46,6 +48,7 @@ const onInput = (event) => {
     <label :for="id" class="mb-1.5 block text-sm font-medium text-ink-700">{{ label }}</label>
     <div class="relative">
       <i
+        v-if="hasIcon"
         class="pi absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-400"
         :class="`pi-${icon}`"
         aria-hidden="true"
@@ -59,8 +62,9 @@ const onInput = (event) => {
         :autofocus="autofocus"
         :aria-invalid="Boolean(error)"
         :aria-describedby="error ? `${id}-error` : undefined"
-        class="w-full rounded-lg border bg-white py-2.5 pl-10 text-sm text-ink-900 outline-none transition focus:border-primary-400"
+        class="w-full rounded-lg border bg-white py-2.5 text-sm text-ink-900 outline-none transition focus:border-primary-400"
         :class="[
+          hasIcon ? 'pl-10' : 'pl-4',
           isPassword ? 'pr-11' : 'pr-4',
           error ? 'border-rose-400 focus:border-rose-400' : 'border-ink-200',
         ]"

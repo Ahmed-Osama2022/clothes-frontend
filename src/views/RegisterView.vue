@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useToastStore } from '../stores/toast';
 import { collectAuthErrors } from '../utils/authErrors';
-import AuthField from '../components/AuthField.vue';
+import FormField from '../components/FormField.vue';
 
 // ======= REGISTER PAGE (route: /register) =======
 // Mirrors the backend rules (POST /auth/register, app/Http/Requests/RegisterRequest):
@@ -123,7 +123,7 @@ const handleSubmit = async () => {
 <template>
   <!-- ======= REGISTRATION FORM =======
        Route: /register (link back to /login at the bottom). Fields are rendered
-       by the shared src/components/AuthField.vue so both auth pages stay in sync. -->
+       by the shared src/components/FormField.vue so both auth pages stay in sync. -->
   <main class="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-snow-100 px-4 py-12">
     <div class="w-full max-w-md" data-aos="fade-up">
       <div class="rounded-2xl bg-white p-8 shadow-sm">
@@ -151,7 +151,7 @@ const handleSubmit = async () => {
 
         <form class="mt-6 space-y-5" novalidate @submit.prevent="handleSubmit">
           <!-- ======= FULL NAME ======= -->
-          <AuthField
+          <FormField
             id="reg-name"
             v-model="fullName"
             :label="$t('auth.fullName')"
@@ -166,7 +166,7 @@ const handleSubmit = async () => {
           />
 
           <!-- ======= EMAIL ======= -->
-          <AuthField
+          <FormField
             id="reg-email"
             v-model="email"
             :label="$t('auth.email')"
@@ -180,7 +180,7 @@ const handleSubmit = async () => {
           />
 
           <!-- ======= PASSWORD (min 8, per Password::defaults()) ======= -->
-          <AuthField
+          <FormField
             id="reg-password"
             v-model="password"
             :label="$t('auth.password')"
@@ -194,7 +194,7 @@ const handleSubmit = async () => {
           />
 
           <!-- ======= CONFIRM PASSWORD (sent as `password_confirmation`) ======= -->
-          <AuthField
+          <FormField
             id="reg-confirm"
             v-model="confirm"
             :label="$t('auth.confirmPassword')"

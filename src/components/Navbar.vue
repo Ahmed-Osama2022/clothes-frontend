@@ -10,6 +10,7 @@ import { useAuthStore } from '../stores/auth';
 import { categoryEyebrow } from '../data/site';
 import { useMoney } from '../utils/money';
 import LocaleSwitcher from './LocaleSwitcher.vue';
+import CartLine from './CartLine.vue';
 import SkeletonBlock from './skeletons/SkeletonBlock.vue';
 
 const { t } = useI18n();
@@ -84,10 +85,6 @@ watch(isCartOpen, (open) => {
   if (!open) confirmClear.value = false;
 });
 
-const setQty = (item, delta) => {
-  cart.setQty(item, item.qty + delta);
-};
-
 const emptyCart = () => {
   if (!confirmClear.value) {
     confirmClear.value = true;
@@ -97,11 +94,12 @@ const emptyCart = () => {
   confirmClear.value = false;
 };
 
-// The plus button is disabled at the stock cap, so it can't silently no-op.
-const atStockCap = (item) => item.qty >= Math.max(Number(item.maxQty ?? item.qty), 1);
-
-// Checkout is a must-do feature but cannot run while the shop is unreachable
-// (server-side stock/price check). Keep the button, explain the outage.
+// ======= CHECKOUT (route: /checkout) =======
+// Guests may fill the cart, but buying needs an account: the route guard sends
+// them to /login?redirect=/checkout and brings them back after signing in.
+// Two states still stop the button here, before navigating:
+//   - the shop is unreachable (the order needs a server-side stock/price check);
+//   - a persisted line is sold out / deactivated (checkout refuses until removed).
 const isShopUnavailable = computed(() => Boolean(catalog.error));
 
 const checkout = () => {
@@ -110,13 +108,11 @@ const checkout = () => {
     toast.error(t('nav.checkoutUnavailable'));
     return;
   }
-  // Persisted lines are re-validated on the product page; one that no longer
-  // exists / is sold out must be removed before the order can be placed.
   if (cart.hasUnavailable) {
     toast.error(t('nav.resolveUnavailable'));
     return;
   }
-  toast.info(t('nav.checkoutSoon'));
+  router.push({ name: 'checkout' });
 };
 </script>
 
@@ -281,73 +277,10 @@ const checkout = () => {
                   v-if="cart.items.length"
                   class="flex-1 min-h-0 overflow-y-auto divide-y divide-ink-100 md:max-h-80"
                 >
-                  <!-- ======= CART LINE =======
-                       Cart lines are keyed by id+size (see src/stores/cart.js).
-                       Add the chosen size badge to the line so size isn't lost. -->
-                  <li v-for="item in cart.items" :key="item.variantId" class="flex gap-3.5 p-4">
-                    <img :src="item.image" :alt="item.name" class="h-20 w-16 shrink-0 rounded-lg object-cover" />
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-start justify-between gap-2">
-                        <p class="truncate text-base font-semibold text-ink-900">{{ item.name }}</p>
-                        <button
-                          type="button"
-                          :aria-label="t('nav.removeItem')"
-                          class="rounded-md p-0.5 text-ink-400 transition duration-200 hover:text-rose-500 active:scale-90"
-                          @click="cart.remove(item)"
-                        >
-                          <i class="pi pi-times text-sm" aria-hidden="true"></i>
-                        </button>
-                      </div>
-                      <p v-if="item.size" class="mt-1 flex items-center gap-1.5 text-sm font-medium text-ink-500">
-                        <span>{{ t('nav.size') }}:</span>
-                        <span class="font-semibold text-primary-600">{{ item.size }}</span>
-                        <template v-if="item.color">
-                          <span class="text-ink-300">·</span>
-                          <span
-                            v-if="item.colorHex"
-                            class="h-3 w-3 rounded-full ring-1 ring-ink-200"
-                            :style="{ backgroundColor: item.colorHex }"
-                            aria-hidden="true"
-                          ></span>
-                          <span>{{ item.color }}</span>
-                        </template>
-                      </p>
-                      <p class="mt-1 text-base font-semibold text-primary-600">
-                        {{ money(item.price * item.qty) }}
-                      </p>
-                      <!-- A persisted line can go stale: stock changed or the
-                           variant was deactivated after it was added. -->
-                      <p
-                        v-if="item.available === false"
-                        class="mt-1 flex items-center gap-1 text-sm font-medium text-rose-500"
-                      >
-                        <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
-                        {{ t('nav.unavailableLine') }}
-                      </p>
-                      <div class="mt-2 flex items-center gap-2">
-                        <button
-                          type="button"
-                          :aria-label="t('nav.decreaseQty')"
-                          class="rounded-md bg-ink-100 p-1.5 text-ink-600 transition duration-200 hover:bg-ink-200 active:scale-90 md:p-2.5"
-                          @click="setQty(item, -1)"
-                        >
-                          <i class="pi pi-minus text-sm md:text-lg" aria-hidden="true"></i>
-                        </button>
-                        <span class="w-8 text-center text-base font-semibold text-ink-900 md:w-9 md:text-lg">{{
-                          item.qty
-                        }}</span>
-                        <button
-                          type="button"
-                          :aria-label="t('nav.increaseQty')"
-                          :disabled="atStockCap(item)"
-                          class="rounded-md bg-ink-100 p-1.5 text-ink-600 transition duration-200 hover:bg-ink-200 active:scale-90 disabled:cursor-not-allowed disabled:opacity-40 md:p-2.5"
-                          @click="setQty(item, 1)"
-                        >
-                          <i class="pi pi-plus text-sm md:text-lg" aria-hidden="true"></i>
-                        </button>
-                      </div>
-                    </div>
-                  </li>
+                  <!-- ======= CART LINES =======
+                       Rows come from the shared src/components/CartLine.vue, so the
+                       drawer and the checkout page can never drift apart. -->
+                  <CartLine v-for="item in cart.items" :key="item.variantId" :item="item" />
                 </ul>
 
                 <div v-else class="px-4 py-10 text-center">

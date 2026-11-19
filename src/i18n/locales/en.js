@@ -51,7 +51,6 @@ export default {
     size: 'Size',
     checkout: 'Checkout',
     categories: 'Categories',
-    checkoutSoon: 'Checkout is coming soon',
     checkoutUnavailable: 'Checkout is unavailable while the shop is offline.',
     unavailableLine: 'No longer available',
     resolveUnavailable: 'Remove the unavailable item before checking out',
@@ -208,6 +207,78 @@ export default {
     // The backend's own 429 text ("Too Many Attempts.") is not localized, so the
     // app words this one; `seconds` comes from the Retry-After header.
     tooManyAttempts: 'Too many attempts. Please try again in {seconds} seconds.',
+  },
+  // ======= CHECKOUT (route: /checkout — requires an account) =======
+  // Only UI chrome lives here: order lines and totals come from the cart, and
+  // the confirmation values come from POST /orders (src/api/orders.js).
+  checkout: {
+    title: 'Checkout',
+    subtitle: 'Review your order and confirm your delivery details.',
+    backToShop: 'Continue shopping',
+    yourItems: 'Your items',
+    itemsCount: 'Items ({count})',
+    // Contact (from the signed-in account)
+    contactTitle: 'Contact details',
+    contactHint: 'Your order is linked to your account ({email}).',
+    notYou: 'Not you?',
+    signOut: 'Sign out',
+    name: 'Full name',
+    nameRequired: 'Full name is required',
+    nameMin: 'Name must be at least 2 characters',
+    phone: 'Phone number',
+    phonePlaceholder: '+20 100 000 0000',
+    phoneRequired: 'Phone number is required',
+    phoneInvalid: 'Enter a valid phone number',
+    // Delivery address
+    addressTitle: 'Delivery address',
+    address: 'Street address',
+    addressPlaceholder: 'Building, street, apartment',
+    addressRequired: 'Street address is required',
+    addressMin: 'Address must be at least 5 characters',
+    city: 'City',
+    cityPlaceholder: 'Cairo',
+    cityRequired: 'City is required',
+    // Payment (cash on delivery — the API has no card gateway yet)
+    paymentTitle: 'Payment',
+    cashOnDelivery: 'Cash on delivery',
+    paymentHint: 'Pay in cash when your order arrives.',
+    // Summary
+    summaryTitle: 'Order summary',
+    subtotal: 'Subtotal',
+    shipping: 'Shipping',
+    free: 'Free',
+    total: 'Total',
+    placeOrder: 'Place order',
+    placingOrder: 'Placing your order…',
+    secureNote: 'Your details are used for this order only.',
+    // Empty / signed-out states
+    emptyTitle: 'Your cart is empty',
+    emptyHint: 'Add a few items to your cart before checking out.',
+    emptyCta: 'Browse the shop',
+    signInTitle: 'Sign in to check out',
+    signInHint: 'Orders are linked to a customer account. Your cart is saved.',
+    signInCta: 'Sign in',
+    // Confirmation
+    successTitle: 'Order placed',
+    successHint: 'Thank you! We received your order and will contact you at {email}.',
+    successToast: 'Order #{id} placed successfully',
+    orderNumber: 'Order number',
+    orderStatus: 'Status',
+    deliveryTo: 'Delivering to',
+    placedOn: 'Placed on {date}',
+    // Errors
+    fixFields: 'Please fix the highlighted fields',
+    unavailableItems: 'Remove the sold-out items before placing your order',
+    stockConflict: 'Some items changed while you were checking out',
+    stockConflictHint: 'Update the quantities in your order and try again.',
+    // Mirrors the API's `orders.status` enum (Order::STATUSES).
+    status: {
+      pending: 'Pending',
+      processing: 'Processing',
+      shipped: 'Shipped',
+      delivered: 'Delivered',
+      cancelled: 'Cancelled',
+    },
   },
   notFound: {
     title: 'Page not found',

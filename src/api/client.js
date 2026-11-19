@@ -98,7 +98,13 @@ api.interceptors.response.use(
             .then(async ({ useAuthStore }) => {
               useAuthStore().clearSession();
               const { default: router } = await import('../router');
-              router.push({ name: 'login' });
+              // Remember the page the shopper was on (e.g. /checkout) so the
+              // login form can return them there after signing in.
+              const current = router.currentRoute.value.fullPath;
+              router.push({
+                name: 'login',
+                query: current && current !== '/' ? { redirect: current } : {},
+              });
             })
             .catch(() => {
               window.location.assign('/login');

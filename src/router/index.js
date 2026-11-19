@@ -55,6 +55,15 @@ const router = createRouter({
       name: 'register',
       component: () => import('../views/RegisterView.vue'),
     },
+    // Checkout — guests may fill the cart, but placing the order needs an
+    // account (POST /orders is auth:sanctum). The guard below sends guests to
+    // /login?redirect=/checkout and LoginView returns them here.
+    {
+      path: '/checkout',
+      name: 'checkout',
+      component: () => import('../views/CheckoutView.vue'),
+      meta: { requiresAuth: true },
+    },
     // For error page 404
     {
       path: '/:catchAll(.*)',
@@ -65,13 +74,21 @@ const router = createRouter({
 });
 
 // Start the bar on every navigation beginning; finish it once resolved/aborted.
-// Also keeps signed-in shoppers out of the two auth pages: once a token is
-// stored, /login and /register are irrelevant (the navbar shows the account
-// greeting + logout instead), so a direct visit goes home.
+// Two auth rules live here:
+//  * signed-in shoppers never see /login or /register (the navbar shows the
+//    account greeting + logout instead), so a direct visit goes home;
+//  * routes marked `requiresAuth` (checkout) send guests to the login page and
+//    remember where they were going, so signing in returns them there intact.
 router.beforeEach((to) => {
   NProgress.start();
-  if (['login', 'register'].includes(to.name) && useAuthStore().isAuthenticated) {
+  const auth = useAuthStore();
+
+  if (['login', 'register'].includes(to.name) && auth.isAuthenticated) {
     return { name: 'home', replace: true };
+  }
+
+  if (to.meta.requiresAuth && !auth.isAuthenticated) {
+    return { name: 'login', query: { redirect: to.fullPath }, replace: true };
   }
 });
 
