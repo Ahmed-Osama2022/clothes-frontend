@@ -1,6 +1,8 @@
 <script setup>
-import { onMounted } from 'vue';
+import { onMounted, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useCatalogStore } from '../stores/catalog';
+import { useBannersStore } from '../stores/banners';
 import AnnouncementBanner from '../components/AnnouncementBanner.vue';
 import HeroSection from '../components/HeroSection.vue';
 import FeaturedCategories from '../components/FeaturedCategories.vue';
@@ -10,12 +12,20 @@ import Testimonials from '../components/Testimonials.vue';
 import ErrorState from '../components/ErrorState.vue';
 
 // ======= HOME PAGE LANDING =======
-// Kicks off the API load (GET /categories + /products, cached per locale).
-// Sections read from stores/catalog.js; hero/promo/testimonials are editorial
-// content from src/data/site.js (no API endpoint yet).
+// Kicks off the API load (GET /categories + /products, cached per locale) and the
+// marketing banners (GET /banners -> announcement strip + promo panel). Hero and
+// testimonials remain editorial content from src/data/site.js (no API endpoint
+// yet). Banners refetch when the language changes; the store ignores no-op calls.
+const { locale } = useI18n();
 const catalog = useCatalogStore();
+const banners = useBannersStore();
 
-onMounted(() => catalog.load());
+onMounted(() => {
+  catalog.load();
+  banners.load();
+});
+
+watch(locale, () => banners.load());
 </script>
 
 <template>

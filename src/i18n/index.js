@@ -6,8 +6,8 @@ import ar from './locales/ar.js';
 // Frontend tier: UI chrome strings (nav, buttons, labels, validation messages)
 // live in this module via vue-i18n. Catalog content (categories, products,
 // variants) comes from the Laravel API already localized via `?lang=`. The only
-// local data-tier content is editorial (src/data/site.js: hero, promo,
-// testimonials, category eyebrows), picked with `pickByLocale`.
+// local data-tier content is editorial (src/data/site.js: hero, testimonials,
+// category eyebrows), picked with `pickByLocale`; banners come from the API.
 
 export const SUPPORTED_LOCALES = ['en', 'ar'];
 // Default locale comes from .env (VITE_DEFAULT_LOCALE). Used only when the user

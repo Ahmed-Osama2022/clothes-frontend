@@ -1,18 +1,18 @@
 // ======= EDITORIAL SITE CONTENT (not API data) =======
-// The Laravel MVP exposes categories + products only. Everything below is
-// hand-written marketing content that has no endpoint yet, so it lives here
-// as a single clearly-labelled module instead of pretending to be API data.
+// Everything below is hand-written marketing content that has no endpoint yet,
+// so it lives here as a single clearly-labelled module instead of pretending to
+// be API data. Home-page banners are NO LONGER here: they are managed in the
+// Laravel admin panel and fetched from GET /banners (stores/banners.js).
 //
 // TODO(api): replace each block when the backend ships the matching endpoint
 // (see Report.md -> "Backend gaps"):
 //   hero         -> GET /home -> data.hero
-//   promo        -> GET /home -> data.promo
 //   testimonials -> GET /home -> data.testimonials
 //   categoryEyebrows -> GET /categories (an `eyebrow` column)
 //
 // Fields inside `en` / `ar` are resolved at render time with pickByLocale()
-// (src/i18n/index.js). Shared fields (image, ends_at, avatar, rating) live
-// outside the locale map because they are language-independent.
+// (src/i18n/index.js). Shared fields (image, avatar, rating) live outside the
+// locale map because they are language-independent.
 import { pickByLocale } from '../i18n';
 
 // -------------------- HERO SLIDER --------------------
@@ -92,26 +92,6 @@ export const heroSlides = [
     },
   },
 ];
-
-// -------------------- PROMO / COUNTDOWN --------------------
-// Consumed by components/PromoBanner.vue (live countdown to ends_at).
-// Swap `ends_at` when the real campaign date is known.
-export const promo = {
-  image: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80&w=1600',
-  ends_at: '2026-12-31T23:59:59',
-  en: {
-    title: 'Mid-Season Sale',
-    subtitle: 'Seasonal favorites at unbeatable prices — stock moves fast.',
-    discount: 'UP TO 50% OFF',
-    cta: { label: 'Shop the sale', url: '/shop' },
-  },
-  ar: {
-    title: 'تخفيضات منتصف الموسم',
-    subtitle: 'مفضلات الموسم بأسعار لا تُقاوم — الكمية محدودة وتنفد سريعًا.',
-    discount: 'خصم حتى 50%',
-    cta: { label: 'تسوق العرض', url: '/shop' },
-  },
-};
 
 // -------------------- TESTIMONIALS --------------------
 // Consumed by components/Testimonials.vue (6s auto-rotating carousel).

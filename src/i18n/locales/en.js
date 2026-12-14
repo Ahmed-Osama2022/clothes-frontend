@@ -1,7 +1,8 @@
 // ======= ENGLISH MESSAGES (default locale) =======
 // UI chrome lives here (frontend tier). Catalog content (categories, products,
 // variants) comes from the Laravel API already localized via `?lang=en`.
-// Editorial content (hero, promo, testimonials) lives in src/data/site.js.
+// Editorial content (hero, testimonials) lives in src/data/site.js; banners come
+// from the Laravel API (GET /banners).
 export default {
   brand: 'Clothes Shop',
   lang: { en: 'English', ar: 'العربية' },
@@ -61,10 +62,6 @@ export default {
     signedInAs: 'Signed in as',
     logout: 'Log out',
     loggedOut: 'You have been signed out.',
-  },
-  announcement: {
-    freeShipping: 'Free shipping on orders over 50 L.E',
-    shopNow: 'Shop now',
   },
   hero: {
     shopNow: 'Shop Now',
