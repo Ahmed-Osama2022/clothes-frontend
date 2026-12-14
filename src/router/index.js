@@ -14,6 +14,15 @@ NProgress.configure({ showSpinner: false, trickleSpeed: 120, minimum: 0.1 });
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  // ======= SCROLL BEHAVIOUR =======
+  // New route -> top of the page; browser back/forward -> restore the position;
+  // in-page hash (e.g. the footer's `/about#contact` link) -> scroll to that
+  // section, offset so the sticky navbar does not cover its heading.
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition;
+    if (to.hash) return { el: to.hash, top: 96, behavior: 'smooth' };
+    return { top: 0 };
+  },
   routes: [
     {
       path: '/',

@@ -274,6 +274,19 @@ export default {
       cancelled: 'ملغي',
     },
   },
+  // ======= GLOBAL FOOTER (UI chrome; links point at real routes) =======
+  // Rendered by App.vue on every page. Category links and contact details come
+  // from the API (`GET /categories`, `GET /about`); only the labels live here.
+  footer: {
+    tagline: 'أساسيات يومية صُممت لتتحرك معك.',
+    shopTitle: 'تسوق',
+    allProducts: 'كل المنتجات',
+    accountTitle: 'الحساب',
+    companyTitle: 'المتجر',
+    contact: 'تواصل معنا',
+    rights: 'جميع الحقوق محفوظة.',
+    currency: 'الأسعار بالجنيه المصري',
+  },
   notFound: {
     title: 'الصفحة غير موجودة',
     hint: 'الصفحة التي تبحث عنها غير موجودة أو تم نقلها.',
@@ -287,6 +300,7 @@ export default {
     eyebrow: 'من نحن',
     contactTitle: 'بيانات التواصل',
     contactCta: 'تواصل معنا',
+    shopCta: 'تسوّق المجموعة',
     followUs: 'تابعنا',
     updated: 'آخر تحديث {date}',
     // Degraded mode / missing page

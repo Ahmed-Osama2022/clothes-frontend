@@ -288,6 +288,19 @@ export default {
       cancelled: 'Cancelled',
     },
   },
+  // ======= GLOBAL FOOTER (UI chrome; links point at real routes) =======
+  // Rendered by App.vue on every page. Category links and contact details come
+  // from the API (`GET /categories`, `GET /about`); only the labels live here.
+  footer: {
+    tagline: 'Everyday essentials, designed to move with you.',
+    shopTitle: 'Shop',
+    allProducts: 'All products',
+    accountTitle: 'Account',
+    companyTitle: 'Company',
+    contact: 'Contact us',
+    rights: 'All rights reserved.',
+    currency: 'Prices in EGP',
+  },
   notFound: {
     title: 'Page not found',
     hint: "The page you're looking for doesn't exist or has been moved.",
@@ -301,6 +314,7 @@ export default {
     eyebrow: 'About us',
     contactTitle: 'Contact details',
     contactCta: 'Get in touch',
+    shopCta: 'Shop the collection',
     followUs: 'Follow us',
     updated: 'Last updated {date}',
     // Degraded mode / missing page

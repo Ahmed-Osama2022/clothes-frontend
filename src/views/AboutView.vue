@@ -135,11 +135,7 @@ const contactIcon = (href) => {
 
       <!-- ======= 404: NO PUBLISHED ABOUT PAGE =======
            A real 404 from the API (page unpublished/absent), not an outage. -->
-      <section
-        v-else-if="missing"
-        key="missing"
-        class="mx-auto max-w-2xl px-4 py-24 text-center sm:px-6 lg:px-8"
-      >
+      <section v-else-if="missing" key="missing" class="mx-auto max-w-2xl px-4 py-24 text-center sm:px-6 lg:px-8">
         <p class="text-6xl font-bold text-primary-500">404</p>
         <h1 class="mt-4 text-2xl font-bold text-ink-900">{{ $t('about.notAvailable') }}</h1>
         <p class="mt-2 text-sm text-ink-500">{{ $t('about.notAvailableHint') }}</p>
@@ -166,7 +162,10 @@ const contactIcon = (href) => {
       <!-- ======= PAGE CONTENT (GET /about) ======= -->
       <div v-else-if="page" key="content">
         <!-- ======= HERO =======
-             title + intro from the API; the gallery uses images[] in API order. -->
+             title + intro from the API; the gallery uses images[] in API order.
+             Buttons: primary -> /shop (`about.shopCta`), secondary -> the
+             #contact section below (`about.contactCta`). Labels live in
+             src/i18n/locales/{en,ar}.js. -->
         <section class="relative overflow-hidden bg-gradient-to-b from-primary-50 via-snow-50 to-snow-100">
           <span
             class="pointer-events-none absolute -end-24 -top-24 h-72 w-72 rounded-full bg-primary-200/40 blur-3xl"
@@ -178,7 +177,9 @@ const contactIcon = (href) => {
             :class="page.images.length ? 'lg:grid-cols-2 lg:items-center' : ''"
           >
             <div data-aos="fade-up">
-              <p class="inline-flex items-center gap-2 rounded-full bg-primary-100 px-4 py-1.5 text-sm font-semibold text-primary-700">
+              <p
+                class="inline-flex items-center gap-2 rounded-full bg-primary-100 px-4 py-1.5 text-sm font-semibold text-primary-700"
+              >
                 <span class="h-1.5 w-1.5 rounded-full bg-primary-500" aria-hidden="true"></span>
                 {{ $t('about.eyebrow') }}
               </p>
@@ -196,7 +197,7 @@ const contactIcon = (href) => {
                   to="/shop"
                   class="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-primary-700 active:scale-90"
                 >
-                  {{ $t('hero.shopNow') }}
+                  {{ $t('about.shopCta') }}
                   <i class="pi pi-arrow-right rtl:rotate-180" aria-hidden="true"></i>
                 </RouterLink>
                 <a
@@ -231,9 +232,7 @@ const contactIcon = (href) => {
 
         <!-- ======= STATS (stats[] from the API) ======= -->
         <section v-if="page.stats.length" class="border-b border-ink-100 bg-white">
-          <div
-            class="mx-auto grid max-w-7xl grid-cols-2 gap-6 px-4 py-10 sm:px-6 md:grid-cols-3 lg:px-8"
-          >
+          <div class="mx-auto grid max-w-7xl grid-cols-2 gap-6 px-4 py-10 sm:px-6 md:grid-cols-3 lg:px-8">
             <div
               v-for="(stat, index) in page.stats"
               :key="index"
@@ -286,11 +285,7 @@ const contactIcon = (href) => {
               <h2 class="text-xl font-bold text-ink-900">{{ $t('about.contactTitle') }}</h2>
 
               <ul class="mt-6 space-y-4">
-                <li
-                  v-for="item in page.contact"
-                  :key="item.label + item.value"
-                  class="flex items-start gap-3"
-                >
+                <li v-for="item in page.contact" :key="item.label + item.value" class="flex items-start gap-3">
                   <span
                     class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-600"
                   >
