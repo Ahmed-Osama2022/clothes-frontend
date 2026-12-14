@@ -1,8 +1,8 @@
 // ======= ARABIC MESSAGES (RTL locale) =======
 // UI chrome lives here (frontend tier). Catalog content (categories, products,
 // variants) comes from the Laravel API already localized via `?lang=ar`.
-// Editorial content (hero, testimonials) lives in src/data/site.js; banners come
-// from the Laravel API (GET /banners).
+// Editorial content (testimonials) lives in src/data/site.js; home banners and
+// hero slides come from the Laravel API (GET /banners).
 export default {
   brand: 'محل ملابس',
   lang: { en: 'English', ar: 'العربية' },
@@ -63,8 +63,6 @@ export default {
     loggedOut: 'تم تسجيل خروجك.',
   },
   hero: {
-    shopNow: 'تسوق الآن',
-    exploreCollection: 'استكشف المجموعة',
     previousSlide: 'الشريحة السابقة',
     nextSlide: 'الشريحة التالية',
     goToSlide: 'الانتقال إلى الشريحة {n}',

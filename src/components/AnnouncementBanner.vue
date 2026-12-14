@@ -7,6 +7,8 @@ import BannerLink from './BannerLink.vue';
 // Copy comes from GET /banners -> placement "announcement" (edited in the
 // Laravel admin panel, already localized for ?lang=). HomeView loads the store;
 // when the slot has no live banner, nothing renders and the layout closes up.
+// On a failed request the store drops every banner (no stale campaign), so this
+// strip stays hidden — the promo slot below shows the shared fallback error.
 //
 // The strip only exists AFTER the async fetch resolves, so it must not use AOS
 // (AOS would hold a late-mounted element at opacity:0 until the next scroll —

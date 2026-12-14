@@ -1,12 +1,12 @@
 // ======= EDITORIAL SITE CONTENT (not API data) =======
 // Everything below is hand-written marketing content that has no endpoint yet,
 // so it lives here as a single clearly-labelled module instead of pretending to
-// be API data. Home-page banners are NO LONGER here: they are managed in the
-// Laravel admin panel and fetched from GET /banners (stores/banners.js).
+// be API data. Home-page banners and hero slides are NO LONGER here: they are
+// managed in the Laravel admin panel and fetched from GET /banners
+// (stores/banners.js).
 //
 // TODO(api): replace each block when the backend ships the matching endpoint
 // (see Report.md -> "Backend gaps"):
-//   hero         -> GET /home -> data.hero
 //   testimonials -> GET /home -> data.testimonials
 //   categoryEyebrows -> GET /categories (an `eyebrow` column)
 //
@@ -14,84 +14,6 @@
 // (src/i18n/index.js). Shared fields (image, avatar, rating) live outside the
 // locale map because they are language-independent.
 import { pickByLocale } from '../i18n';
-
-// -------------------- HERO SLIDER --------------------
-// Consumed by components/HeroSection.vue (7s auto-rotate).
-// `category` is a real API slug and drives the "Shop Now" CTA.
-export const heroSlides = [
-  {
-    image: 'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&q=80&w=900',
-    category: 'signature-collection',
-    en: {
-      badge: 'New Season 2026',
-      title: 'Fresh Styles,',
-      accent: 'Bold Looks',
-      subtitle: 'Discover the latest drops curated for your everyday — effortless pieces made to move with you.',
-      tag: 'Signature Collection',
-      price: 'From 49.90 L.E',
-      discount: '20%',
-      pill: 'Just in',
-    },
-    ar: {
-      badge: 'موسم جديد 2026',
-      title: 'إطلالات جديدة،',
-      accent: 'جريئة',
-      subtitle: 'اكتشف أحدث الإطلالات المختارة ليومك — قطع بسيطة صُنعت لتتحرك معك.',
-      tag: 'المجموعة المميزة',
-      price: 'ابتداءً من 49.90 جنيه مصري',
-      discount: '20%',
-      pill: 'وصل حديثًا',
-    },
-  },
-  {
-    image: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80&w=900',
-    category: 'mid-season-sale',
-    en: {
-      badge: 'Weekly Sale',
-      title: 'Up to 50% Off',
-      accent: 'This Week',
-      subtitle: 'Seasonal favorites at unbeatable prices. Stock up before the sale ends this Sunday.',
-      tag: 'Mid-Season Sale',
-      price: 'From 19.99 L.E',
-      discount: '50%',
-      pill: 'Limited',
-    },
-    ar: {
-      badge: 'عرض الأسبوع',
-      title: 'خصم يصل إلى 50%',
-      accent: 'هذا الأسبوع',
-      subtitle: 'مفضلات موسمية بأسعار لا تُقاوم. خزّن قبل انتهاء العرض يوم الأحد.',
-      tag: 'تخفيضات منتصف الموسم',
-      price: 'ابتداءً من 19.99 جنيه مصري',
-      discount: '50%',
-      pill: 'محدود',
-    },
-  },
-  {
-    image: 'https://images.unsplash.com/photo-1434389677669-e08b4cac3105?auto=format&fit=crop&q=80&w=900',
-    category: 'best-sellers',
-    en: {
-      badge: 'New Arrivals',
-      title: 'Your Wardrobe,',
-      accent: 'Upgraded',
-      subtitle: 'Everyday essentials and statement pieces — sustainably made, seriously comfortable.',
-      tag: 'Best Sellers',
-      price: 'From 29.00 L.E',
-      discount: '15%',
-      pill: 'Trending',
-    },
-    ar: {
-      badge: 'وصل حديثًا',
-      title: 'خزانتك،',
-      accent: 'بمستوى جديد',
-      subtitle: 'أساسيات يومية وقطع مميزة — صُنّعت بطرق مستدامة وراحة حقيقية.',
-      tag: 'الأكثر مبيعًا',
-      price: 'ابتداءً من 29.00 جنيه مصري',
-      discount: '15%',
-      pill: 'رائج',
-    },
-  },
-];
 
 // -------------------- TESTIMONIALS --------------------
 // Consumed by components/Testimonials.vue (6s auto-rotating carousel).

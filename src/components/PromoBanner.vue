@@ -3,12 +3,19 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useBannersStore } from '../stores/banners';
 import BannerLink from './BannerLink.vue';
+import ErrorState from './ErrorState.vue';
 
 // ======= PROMO SPLIT-BANNER + COUNTDOWN (home) =======
 // Copy comes from GET /banners -> placement "promo" (edited in the Laravel admin
 // panel, already localized for ?lang=). Optional fields: eyebrow pill, subtitle,
 // image and countdown target. `endsAt` is an ISO 8601 timestamp from the API and
 // drives the live countdown; without it the panel renders without a timer.
+//
+// States:
+//   * loading / no live row -> nothing renders (decorative content never jumps)
+//   * API unreachable      -> shared amber ErrorState + retry (auto-retries when
+//                             offline/5xx), never a cached or fake banner
+//   * live row             -> the promo panel below
 //
 // The section only exists AFTER the async fetch resolves, so it must not use
 // AOS (late-mounted AOS elements can stay at opacity:0 until the next scroll —
@@ -52,6 +59,20 @@ const units = computed(() => {
        Edit copy, dates and the image in the admin panel (Banners -> Promo
        panel). When the slot has no live banner, the section is hidden.
        Image is optional: without it the panel uses the purple gradient. -->
+
+  <!-- ======= BACKEND UNAVAILABLE =======
+       Default shared store fallback (ErrorState): amber when offline/5xx with
+       an auto-retry countdown, rose for other errors. Retry re-runs
+       GET /banners; `banners.retry()` is in stores/banners.js. -->
+  <ErrorState
+    v-if="banners.error && !banner"
+    :message="banners.error.message"
+    :offline="banners.isUnavailable"
+    :auto-retry="banners.isUnavailable ? 15 : 0"
+    compact
+    @retry="banners.retry()"
+  />
+
   <Transition appear name="promo">
     <section
       v-if="banner"

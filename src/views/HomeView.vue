@@ -13,9 +13,10 @@ import ErrorState from '../components/ErrorState.vue';
 
 // ======= HOME PAGE LANDING =======
 // Kicks off the API load (GET /categories + /products, cached per locale) and the
-// marketing banners (GET /banners -> announcement strip + promo panel). Hero and
-// testimonials remain editorial content from src/data/site.js (no API endpoint
-// yet). Banners refetch when the language changes; the store ignores no-op calls.
+// marketing content (GET /banners -> announcement strip, promo panel and hero
+// slides). Testimonials remain editorial content from src/data/site.js (no API
+// endpoint yet). Banners refetch when the language changes; the store ignores
+// no-op calls.
 const { locale } = useI18n();
 const catalog = useCatalogStore();
 const banners = useBannersStore();
