@@ -60,8 +60,7 @@ export const useBannersStore = defineStore('banners', {
     // First live banner for a slot, or null when that slot has none.
     byPlacement: (state) => (placement) => state.items.find((banner) => banner.placement === placement) ?? null,
     // Every live banner for a slot, in API order (hero slides).
-    allByPlacement: (state) => (placement) =>
-      state.items.filter((banner) => banner.placement === placement),
+    allByPlacement: (state) => (placement) => state.items.filter((banner) => banner.placement === placement),
   },
   actions: {
     async load({ force = false } = {}) {

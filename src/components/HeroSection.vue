@@ -9,6 +9,11 @@ import BannerLink from './BannerLink.vue';
 // panel, already localized for ?lang=). Each row is one slide and the API sends
 // them in sort_order; HomeView loads the store and refetches on locale change.
 // When the slot has no live slides the whole hero is hidden.
+//
+// The hero only mounts after the async fetch, so it must not use AOS (late
+// elements can stay at opacity:0 until the next scroll — see AGENTS.md). The
+// scoped `hero-appear` animation below handles the entrance. A failed banner
+// request renders the shared ErrorState in HomeView instead of an empty hero.
 const { t } = useI18n();
 const banners = useBannersStore();
 
@@ -62,11 +67,7 @@ onUnmounted(stop);
        - Rotation speed: `setInterval(next, 7000)` in <script setup>
        - Buttons/links come from each slide's ctaLabel/ctaUrl + secondaryCta*
        - Routes live in src/router/index.js -->
-  <section
-    v-if="slide"
-    class="relative overflow-hidden bg-snow-100 text-center md:text-start"
-    data-aos="fade-up"
-  >
+  <section v-if="slide" class="hero-appear relative overflow-hidden bg-snow-100 text-center md:text-start">
     <div
       class="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-primary-200/50 blur-3xl"
     ></div>
@@ -120,10 +121,7 @@ onUnmounted(stop);
           </transition>
 
           <!-- ======= CAROUSEL CONTROLS ======= -->
-          <div
-            v-if="slides.length > 1"
-            class="mt-10 flex items-center justify-center gap-3 md:justify-start"
-          >
+          <div v-if="slides.length > 1" class="mt-10 flex items-center justify-center gap-3 md:justify-start">
             <button
               type="button"
               :aria-label="t('hero.previousSlide')"
@@ -181,7 +179,9 @@ onUnmounted(stop);
                   :alt="slide.tag || slide.title"
                   class="absolute inset-0 h-full w-full object-cover"
                 />
-                <div class="absolute inset-0 bg-gradient-to-t from-ink-900/40 via-transparent to-transparent"></div>
+                <div
+                  class="absolute inset-0 bg-gradient-to-t from-ink-900/40 via-transparent to-transparent"
+                ></div>
 
                 <div
                   v-if="slide.tag || slide.priceLabel"
@@ -218,6 +218,22 @@ onUnmounted(stop);
 </template>
 
 <style scoped>
+/* Hero mounts after GET /banners -> CSS entrance, never AOS. */
+.hero-appear {
+  animation: hero-in 500ms ease both;
+}
+
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .slide-enter-active,
 .slide-leave-active {
   transition:
