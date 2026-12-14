@@ -5,6 +5,8 @@ import 'aos/dist/aos.css';
 import Navbar from './components/Navbar.vue';
 import Footer from './components/Footer.vue';
 import ConnectivityBanner from './components/ConnectivityBanner.vue';
+import OrderStatusBar from './components/OrderStatusBar.vue';
+import NotificationPrompt from './components/NotificationPrompt.vue';
 import ToastContainer from './components/ToastContainer.vue';
 import router from './router';
 
@@ -49,6 +51,10 @@ onUnmounted(() => {
        - Navbar is the site-wide header (edit it in components/Navbar.vue)
        - ConnectivityBanner appears only when the API refresh fails and the
          last-good catalog is being shown (degraded mode, never fake data)
+       - OrderStatusBar is the signed-in customer's slim order strip (live
+         status over Reverb; hidden for guests / customers without orders)
+       - NotificationPrompt asks the signed-in customer to enable browser
+         notifications (shown until answered; re-asked after each sign-in)
        - router-view renders the page for the current route
        - Footer is the site-wide footer (components/Footer.vue). The flex column
          + `mt-auto` on the footer keeps it at the bottom of the viewport on
@@ -56,6 +62,8 @@ onUnmounted(() => {
   <div class="flex min-h-screen flex-col bg-snow-100">
     <Navbar />
     <ConnectivityBanner />
+    <OrderStatusBar />
+    <NotificationPrompt />
     <router-view />
     <!-- ======= SITE FOOTER (every route) ======= -->
     <Footer />

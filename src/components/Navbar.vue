@@ -41,11 +41,13 @@ const handleLogout = async () => {
 // Static links for the hamburger menu on small screens. Category links are NOT
 // listed here — they are added dynamically below (fetched from the backend).
 // Labels are UI chrome -> translated via i18n (src/i18n/locales/*.js).
-const mobileLinks = [
+const mobileLinks = computed(() => [
   { to: '/', labelKey: 'nav.home' },
   { to: '/shop', labelKey: 'nav.shop' },
   { to: '/about', labelKey: 'nav.about' },
-];
+  // Order history is account-only: guests have nothing to list.
+  ...(auth.isAuthenticated ? [{ to: '/orders', labelKey: 'nav.orders' }] : []),
+]);
 
 // ======= DYNAMIC CATEGORY LINKS (hamburger menu) =======
 // Categories come from the shared catalog store (GET /categories?lang=...).
@@ -170,6 +172,18 @@ const checkout = () => {
                   active-class="text-primary-600 font-semibold"
                 >
                   {{ t('nav.about') }}
+                </RouterLink>
+              </li>
+              <!-- ======= ORDER TRACKING (signed-in customers only) =======
+                   Same page as the slim bar in App.vue; the link stays visible
+                   even with zero orders so the history is always reachable. -->
+              <li v-if="auth.isAuthenticated">
+                <RouterLink
+                  to="/orders"
+                  class="text-ink-500 transition hover:text-ink-700"
+                  active-class="text-primary-600 font-semibold"
+                >
+                  {{ t('nav.orders') }}
                 </RouterLink>
               </li>
             </ul>

@@ -73,6 +73,23 @@ const router = createRouter({
       component: () => import('../views/CheckoutView.vue'),
       meta: { requiresAuth: true },
     },
+    // Customer order history — the small "where is my order?" page. The API
+    // scopes GET /orders to the signed-in customer; live status changes arrive
+    // over Reverb (src/stores/orders.js).
+    {
+      path: '/orders',
+      name: 'orders',
+      component: () => import('../views/OrdersView.vue'),
+      meta: { requiresAuth: true },
+    },
+    // One receipt (photos, line snapshots, totals, progress). Same auth rule:
+    // the API only returns the caller's own order (404/403 otherwise).
+    {
+      path: '/orders/:id',
+      name: 'order-detail',
+      component: () => import('../views/OrderDetailView.vue'),
+      meta: { requiresAuth: true },
+    },
     // For error page 404
     {
       path: '/:catchAll(.*)',

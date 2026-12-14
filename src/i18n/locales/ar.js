@@ -37,6 +37,8 @@ export default {
     home: 'الرئيسية',
     shop: 'المتجر',
     about: 'من نحن',
+    // للعملاء المسجّلين فقط (قائمة سطح المكتب وقائمة الجوال).
+    orders: 'طلباتي',
     login: 'تسجيل الدخول',
     register: 'إنشاء حساب',
     openCart: 'افتح السلة',
@@ -277,6 +279,72 @@ export default {
   // ======= GLOBAL FOOTER (UI chrome; links point at real routes) =======
   // Rendered by App.vue on every page. Category links and contact details come
   // from the API (`GET /categories`, `GET /about`); only the labels live here.
+  // ======= تتبّع طلبات العميل (الشريط الصغير + صفحة /orders) =======
+  // تسميات الحالة تطابق قيمة `orders.status` في الـ API. الشريط والصفحة يقرآن
+  // نفس الحالة في stores/orders.js والتي تُحدَّث مباشرة عبر WebSocket.
+  orders: {
+    title: 'طلباتي',
+    subtitle: 'تابع طلباتك وحالتها لحظة بلحظة.',
+    barLabel: 'طلباتي',
+    barActive: '{count} قيد التوصيل',
+    viewAll: 'عرض الكل',
+    showList: 'إظهار الطلبات',
+    hideList: 'إخفاء الطلبات',
+    live: 'مباشر',
+    liveHint: 'تظهر تغييرات الحالة هنا فورًا.',
+    refresh: 'تحديث',
+    statusChanged: 'حالة الطلب {number} أصبحت: {status}',
+    placedOn: 'تم الطلب في {date}',
+    itemsCount: 'المنتجات ({count})',
+    shippingVia: 'التوصيل: {zone}',
+    total: 'الإجمالي',
+    emptyTitle: 'لا توجد طلبات بعد',
+    emptyHint: 'عند تأكيد أي طلب سيظهر هنا مع تحديث حالته مباشرة.',
+    emptyCta: 'ابدأ التسوق',
+    // ======= فاتورة واحدة (/orders/:id) =======
+    // كل ما في الصفحة نسخة مجمّدة من وقت الشراء؛ هذه مجرد تسميات للواجهة.
+    detail: {
+      backToOrders: 'رجوع إلى طلباتي',
+      orderNumber: 'رقم الطلب',
+      itemsTitle: 'المنتجات',
+      summaryTitle: 'الملخص',
+      subtotal: 'الإجمالي الفرعي',
+      shipping: 'التوصيل',
+      discount: 'الخصم',
+      lastUpdate: 'آخر تحديث {date}',
+      timelineTitle: 'مراحل الطلب',
+      cancelled: 'تم إلغاء هذا الطلب. تواصل معنا إن كان ذلك غير متوقع.',
+      quantity: 'الكمية {count}',
+      imageAlt: 'صورة {name}',
+      zoom: 'تكبير الصورة',
+      closeZoom: 'إغلاق الصورة',
+      viewDetails: 'عرض التفاصيل',
+      notFoundTitle: 'الطلب غير موجود',
+      notFoundHint: 'هذا الطلب غير موجود أو غير مرتبط بحسابك.',
+      backCta: 'رجوع إلى طلباتي',
+    },
+    // ======= إشعارات المتصفح (NotificationPrompt.vue) =======
+    // تظهر بعد تسجيل الدخول ما دام الإذن «default»؛ `title` عنوان الإشعار و`body`
+    // سطره الثاني، والنقر عليه يفتح /orders/{id}.
+    notifications: {
+      promptTitle: 'تابع طلباتك فورًا',
+      promptBody: 'فعّل إشعارات المتصفح لنخبرك لحظة تغيّر حالة طلبك.',
+      enable: 'تفعيل الإشعارات',
+      requesting: 'جارٍ الانتظار…',
+      notNow: 'ليس الآن',
+      enabled: 'تم تفعيل الإشعارات — سنخبرك عند تغيّر حالة طلبك.',
+      blocked: 'الإشعارات محظورة لهذا الموقع. اسمح بها من إعدادات المتصفح لتصلك تحديثات الطلبات.',
+      title: 'الطلب {number} — {status}',
+      body: 'اضغط لعرض تفاصيل طلبك.',
+    },
+    status: {
+      pending: 'قيد الانتظار',
+      processing: 'قيد التجهيز',
+      shipped: 'تم الشحن',
+      delivered: 'تم التوصيل',
+      cancelled: 'ملغي',
+    },
+  },
   footer: {
     tagline: 'أساسيات يومية صُممت لتتحرك معك.',
     shopTitle: 'تسوق',

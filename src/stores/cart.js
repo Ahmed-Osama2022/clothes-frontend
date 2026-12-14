@@ -6,8 +6,12 @@ import { defineStore } from 'pinia';
 // same product in two sizes/colors stays two separate lines.
 //
 // Line snapshot (what the UI renders, exactly like a DB row):
-//   { variantId, productId, slug, name, price, image, size, color, colorHex, sku,
-//     qty, maxQty, available }
+//   { variantId, productId, slug, name, price, image, colorKey, size, color,
+//     colorHex, sku, qty, maxQty, available }
+//
+// `image` is the photo of the CHOSEN colour, not the product's first photo: the
+// cart, the checkout summary and the order receipt must show what was actually
+// picked (see colorImageOf below).
 //
 // `maxQty` is the stock snapshot taken when the line was added. It is refreshed
 // by `syncProduct()` whenever the product detail page loads fresh variants, so a
@@ -52,6 +56,30 @@ const loadInitial = () => {
 
 const lineKey = (line) => String(line.variantId ?? `${line.productId}__${line.size}__${line.color}`);
 
+// ======= PHOTO OF THE CHOSEN COLOUR =======
+// The catalog keeps photos per color (`product.colorGroups[]`, built from the
+// variant rows by GET /products/{slug}/colors) and the product-level gallery.
+// A cart line is keyed by variant, and the variant carries `colorKey` (the
+// gallery key of its color), so the line can show exactly the swatch the
+// shopper picked instead of the product's first photo.
+//
+// Fallback order: color gallery → product photo. That covers a color with no
+// photos yet and every line persisted before this rule existed.
+const colorImageOf = (product, variant) => {
+  const groups = product?.colorGroups ?? [];
+  if (groups.length && (variant?.colorKey || variant?.color)) {
+    const group =
+      groups.find((entry) => entry.key && entry.key === variant.colorKey) ??
+      groups.find(
+        (entry) => entry.name && variant.color && entry.name.trim().toLowerCase() === variant.color.trim().toLowerCase(),
+      );
+
+    if (group?.images?.length) return group.images[0];
+  }
+
+  return product?.image ?? '';
+};
+
 export const useCartStore = defineStore('cart', {
   state: () => ({
     items: loadInitial(),
@@ -86,6 +114,8 @@ export const useCartStore = defineStore('cart', {
       if (room === 0) return 0;
 
       const added = Math.min(Math.max(1, Number(qty) || 1), room);
+      // Resolve once: the photo follows the picked color, never the first one.
+      const image = colorImageOf(product, variant);
 
       if (existing) {
         // Merge into the existing line and refresh its stock/price snapshot.
@@ -93,6 +123,8 @@ export const useCartStore = defineStore('cart', {
         existing.maxQty = stock;
         existing.available = true;
         existing.price = Number(variant.price ?? product.price);
+        existing.image = image;
+        existing.colorKey = variant.colorKey || existing.colorKey || '';
       } else {
         this.items.push({
           variantId: variant.id,
@@ -100,7 +132,10 @@ export const useCartStore = defineStore('cart', {
           slug: product.slug,
           name: product.name,
           price: Number(variant.price ?? product.price),
-          image: product.image,
+          image,
+          // Kept so a later `syncProduct()` can re-resolve the photo without
+          // matching localized color names.
+          colorKey: variant.colorKey || '',
           size: variant.size,
           color: variant.color,
           colorHex: variant.colorHex,
@@ -155,13 +190,24 @@ export const useCartStore = defineStore('cart', {
         // remove it) — its qty/total stop counting until it comes back.
         const qty = Math.min(line.qty, Math.max(stock, 1));
         const price = Number(variant.price ?? product.price);
+        // Lines added before the per-color rule (or whose gallery was edited)
+        // pick up the right photo here, on the next product visit.
+        const image = colorImageOf(product, variant) || line.image;
+        const colorKey = variant.colorKey || line.colorKey || '';
 
-        if (qty === line.qty && price === line.price && stock === line.maxQty && available === line.available) {
+        if (
+          qty === line.qty &&
+          price === line.price &&
+          stock === line.maxQty &&
+          available === line.available &&
+          image === line.image &&
+          colorKey === (line.colorKey || '')
+        ) {
           return line;
         }
 
         changed = true;
-        return { ...line, qty, price, maxQty: stock, available };
+        return { ...line, qty, price, maxQty: stock, available, image, colorKey };
       });
 
       if (changed) this.persist();

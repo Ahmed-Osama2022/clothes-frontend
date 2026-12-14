@@ -37,6 +37,8 @@ export default {
     home: 'Home',
     shop: 'Shop',
     about: 'About',
+    // Signed-in customers only (Navbar desktop + mobile menu).
+    orders: 'My orders',
     login: 'Login',
     register: 'Register',
     openCart: 'Open your cart',
@@ -291,6 +293,76 @@ export default {
   // ======= GLOBAL FOOTER (UI chrome; links point at real routes) =======
   // Rendered by App.vue on every page. Category links and contact details come
   // from the API (`GET /categories`, `GET /about`); only the labels live here.
+  // ======= CUSTOMER ORDER TRACKING (slim bar + /orders page) =======
+  // Status labels mirror the API enum (Order::STATUSES). The bar and the page
+  // render the same Pinia state (stores/orders.js), which is updated live by
+  // the `order-status-changed` websocket event; `statusChanged` is the toast.
+  orders: {
+    title: 'My orders',
+    subtitle: 'Track your orders and follow their status in real time.',
+    barLabel: 'My orders',
+    barActive: '{count} on the way',
+    viewAll: 'View all',
+    showList: 'Show orders',
+    hideList: 'Hide orders',
+    live: 'Live',
+    liveHint: 'Status changes appear here instantly.',
+    refresh: 'Refresh',
+    statusChanged: 'Order {number} is now {status}',
+    placedOn: 'Placed on {date}',
+    itemsCount: 'Items ({count})',
+    shippingVia: 'Delivery: {zone}',
+    total: 'Total',
+    emptyTitle: 'No orders yet',
+    emptyHint: 'When you place an order it will show up here, with its status updating live.',
+    emptyCta: 'Start shopping',
+    // ======= ONE RECEIPT (/orders/:id) =======
+    // Everything on the page is the frozen snapshot from checkout, so these are
+    // labels only — no catalog text is used here.
+    detail: {
+      backToOrders: 'Back to my orders',
+      orderNumber: 'Order number',
+      itemsTitle: 'Items',
+      summaryTitle: 'Summary',
+      subtotal: 'Subtotal',
+      shipping: 'Delivery',
+      discount: 'Discount',
+      lastUpdate: 'Last update {date}',
+      timelineTitle: 'Progress',
+      cancelled: 'This order was cancelled. Contact us if this looks wrong.',
+      quantity: 'Qty {count}',
+      imageAlt: '{name} photo',
+      zoom: 'Enlarge photo',
+      closeZoom: 'Close photo',
+      viewDetails: 'View details',
+      notFoundTitle: 'Order not found',
+      notFoundHint: 'This order does not exist or is not linked to your account.',
+      backCta: 'Back to my orders',
+    },
+    // ======= BROWSER NOTIFICATIONS (NotificationPrompt.vue) =======
+    // Shown after sign-in while the permission is still "default". `title` is
+    // the OS notification headline (number + translated status), `body` is its
+    // second line; clicking it opens /orders/{id}.
+    notifications: {
+      promptTitle: 'Get order updates',
+      promptBody: 'Turn on browser notifications and we will tell you the moment your order status changes.',
+      enable: 'Enable notifications',
+      requesting: 'Waiting…',
+      notNow: 'Not now',
+      enabled: 'Notifications enabled — we will let you know when your order moves.',
+      blocked:
+        'Notifications are blocked for this site. Allow them in your browser settings to get order updates.',
+      title: 'Order {number} — {status}',
+      body: 'Tap to open your order details.',
+    },
+    status: {
+      pending: 'Pending',
+      processing: 'Processing',
+      shipped: 'Shipped',
+      delivered: 'Delivered',
+      cancelled: 'Cancelled',
+    },
+  },
   footer: {
     tagline: 'Everyday essentials, designed to move with you.',
     shopTitle: 'Shop',
